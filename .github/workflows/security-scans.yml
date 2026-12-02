@@ -1,0 +1,128 @@
+# Security scanning job for the DevSecOps Security Gate.
+#
+# OWNER: Najiyah (Security Scanning Lead). HANDOFF: Aaditya (Pipeline Lead) wires
+# this into the main security-pipeline.yml so it runs after build-and-test and
+# before the policy-gate.
+#
+# This workflow runs the four scanners, normalizes their output into one report
+# (reports/consolidated.json), validates it, and uploads it as an artifact named
+# "security-report". The policy-gate job downloads that artifact and makes the
+# deploy decision — the scanners never decide pass/fail here.
+#
+# To wire into the main pipeline, copy the `security-scans` job below into
+# security-pipeline.yml and set:
+#     security-scans:  { needs: build-and-test }
+#     policy-gate:     { needs: security-scans }   # Yihui's engine
+#     deploy:          { needs: policy-gate }      # Rachel's ECS deploy
+
+name: Security Scans
+
+on:
+  push:
+  pull_request:
+  workflow_call:        # lets the main pipeline call this as a reusable job
+
+permissions:
+  contents: read
+
+jobs:
+  security-scans:
+    name: Run Scanners and Normalize
+    runs-on: ubuntu-latest
+
+    # Defaults scan the real application and infrastructure. For the graded demo,
+    # override these (e.g. in a workflow_dispatch input or by editing here):
+    #   BLOCK run: SCAN_CODE_TARGET=tests/vulnerable  TF_TARGET=tests/vulnerable/terraform
+    #   PASS  run: SCAN_CODE_TARGET=tests/clean       TF_TARGET=tests/clean/terraform
+    env:
+      SCAN_CODE_TARGET: "app"
+      TF_TARGET: "infrastructure"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # Gitleaks can scan history if desired
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install scanners
+        run: |
+          python -m pip install --upgrade pip
+          pip install semgrep checkov jsonschema
+          # Trivy
+          curl -sSfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
+            | sh -s -- -b /usr/local/bin
+          # Gitleaks
+          GL_VERSION=8.21.2
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GL_VERSION}/gitleaks_${GL_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          semgrep --version && gitleaks version && trivy --version && checkov --version
+
+      - name: Prepare reports dir
+        run: mkdir -p reports/raw
+
+      # --- Scanners. Each runs in report mode and never fails the build. ---
+      - name: Semgrep (SAST)
+        run: |
+          semgrep --config scanners/semgrep/semgrep.yml "$SCAN_CODE_TARGET" \
+            --json --quiet --output reports/raw/semgrep.json || true
+
+      - name: Gitleaks (secrets)
+        run: |
+          gitleaks dir "$SCAN_CODE_TARGET" \
+            --config scanners/gitleaks/.gitleaks.toml \
+            --report-format json --report-path reports/raw/gitleaks.json \
+            --no-banner --exit-code 0 || true
+
+      - name: Trivy (dependencies + filesystem)
+        run: |
+          trivy fs "$SCAN_CODE_TARGET" --config scanners/trivy/trivy.yaml \
+            --output reports/raw/trivy.json || true
+
+      - name: Checkov (IaC / Terraform)
+        run: |
+          checkov -d "$TF_TARGET" --framework terraform -o json --compact --quiet \
+            > reports/raw/checkov.json 2>/dev/null || true
+
+      # --- Normalize + validate into the single report the gate consumes. ---
+      - name: Normalize findings
+        run: |
+          python3 scanners/common/normalize.py \
+            --semgrep  reports/raw/semgrep.json \
+            --gitleaks reports/raw/gitleaks.json \
+            --trivy    reports/raw/trivy.json \
+            --checkov  reports/raw/checkov.json \
+            --out      reports/consolidated.json
+
+      - name: Validate report schema
+        run: python3 scanners/common/validate_report.py reports/consolidated.json
+
+      - name: Upload security report
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report
+          path: |
+            reports/consolidated.json
+            reports/raw/
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # STUB for Yihui + Aaditya — not owned by the scanner workstream. Shown so the
+  # handoff is unambiguous: the gate reads reports/consolidated.json.
+  #
+  # policy-gate:
+  #   name: Policy Gate
+  #   runs-on: ubuntu-latest
+  #   needs: security-scans
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: actions/download-artifact@v4
+  #       with: { name: security-report, path: reports }
+  #     - name: Evaluate policy
+  #       run: python3 policy-engine/main.py reports/consolidated.json
+  #       # exit non-zero => BLOCK => deploy job (needs: policy-gate) never runs
+  # ---------------------------------------------------------------------------
