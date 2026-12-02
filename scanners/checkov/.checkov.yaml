@@ -1,0 +1,21 @@
+# Checkov configuration for the DevSecOps Security Gate.
+# Applied with:  checkov --config-file scanners/checkov/.checkov.yaml
+#
+# Like Trivy, Checkov does NOT make the deploy decision — the policy engine
+# does. So `soft-fail: true` makes Checkov always exit 0; it reports failed
+# checks in JSON and the gate decides what to block on.
+
+directory:
+  - tests/vulnerable/terraform
+
+framework:
+  - terraform
+
+output:
+  - json
+
+# Report, don't enforce — the central policy engine owns enforcement.
+soft-fail: true
+
+compact: true
+quiet: true
