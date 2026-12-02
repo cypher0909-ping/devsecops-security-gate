@@ -1,0 +1,28 @@
+# Trivy configuration for the DevSecOps Security Gate.
+# Applied with:  trivy --config scanners/trivy/trivy.yaml fs <target>
+#
+# Trivy itself never decides pass/fail here — the central policy engine does.
+# So we DO NOT set `exit-code: 1`; Trivy just reports everything it finds and
+# the normalizer hands it to the gate. (If you ever want Trivy to fail fast on
+# its own, set severity + exit-code, but that would duplicate the gate.)
+
+format: json
+
+# Report everything; the policy engine applies thresholds.
+severity:
+  - CRITICAL
+  - HIGH
+  - MEDIUM
+  - LOW
+  - UNKNOWN
+
+# Only show vulnerabilities that have a fix available? No — report all so the
+# gate and AI-triage see the full picture.
+ignore-unfixed: false
+
+# Scan both OS packages and language dependencies.
+scanners:
+  - vuln
+
+# Quieten the progress bar in CI logs.
+quiet: true

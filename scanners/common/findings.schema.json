@@ -1,0 +1,143 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://group19/devsecops-security-gate/findings.schema.json",
+  "title": "DevSecOps Security Gate - Normalized Findings Report",
+  "description": "Common output schema produced by the scanner workstream and consumed by the central policy engine. Every scanner (Semgrep, Gitleaks, Trivy, Checkov) is normalized into this single shape so the policy engine never has to understand each tool's native format.",
+  "type": "object",
+  "required": ["schema_version", "pipeline", "summary", "findings"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Version of THIS schema. Bump when the shape changes so the policy engine can detect mismatches.",
+      "const": "1.0"
+    },
+    "pipeline": {
+      "type": "object",
+      "description": "Where and when this report was produced. Populated from CI environment variables.",
+      "required": ["generated_at"],
+      "additionalProperties": true,
+      "properties": {
+        "repository": { "type": "string" },
+        "commit": { "type": "string" },
+        "branch": { "type": "string" },
+        "run_id": { "type": "string" },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 UTC timestamp."
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "description": "Pre-computed counts so the policy engine can make a fast pass/fail decision without walking every finding.",
+      "required": ["total", "by_severity", "by_scanner"],
+      "additionalProperties": false,
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "by_severity": {
+          "type": "object",
+          "required": ["critical", "high", "medium", "low", "info"],
+          "additionalProperties": false,
+          "properties": {
+            "critical": { "type": "integer", "minimum": 0 },
+            "high": { "type": "integer", "minimum": 0 },
+            "medium": { "type": "integer", "minimum": 0 },
+            "low": { "type": "integer", "minimum": 0 },
+            "info": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "by_scanner": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/finding" }
+    }
+  },
+  "definitions": {
+    "finding": {
+      "type": "object",
+      "description": "One normalized security finding.",
+      "required": ["id", "scanner", "category", "rule_id", "title", "severity", "location"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable fingerprint (sha1, 16 hex chars) of scanner+rule+file+line. Lets the policy engine and AI-triage de-duplicate across runs."
+        },
+        "scanner": {
+          "type": "string",
+          "enum": ["semgrep", "gitleaks", "trivy", "checkov"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Class of issue, independent of which tool found it.",
+          "enum": ["sast", "secret", "vulnerability", "iac"]
+        },
+        "rule_id": {
+          "type": "string",
+          "description": "The tool's native rule / check / CVE id (e.g. python.lang.security.audit..., AWS-ACCESS-KEY, CVE-2023-xxxx, CKV_AWS_20)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short human-readable name of the issue."
+        },
+        "description": {
+          "type": "string",
+          "description": "Longer explanation of the issue, as reported by the tool."
+        },
+        "severity": {
+          "type": "string",
+          "description": "Normalized severity. This is the field the policy engine keys its block/warn decision on.",
+          "enum": ["critical", "high", "medium", "low", "info"]
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["high", "medium", "low", "unknown"],
+          "default": "unknown"
+        },
+        "location": {
+          "type": "object",
+          "required": ["file"],
+          "additionalProperties": false,
+          "properties": {
+            "file": { "type": "string" },
+            "start_line": { "type": ["integer", "null"] },
+            "end_line": { "type": ["integer", "null"] },
+            "resource": {
+              "type": ["string", "null"],
+              "description": "IaC resource address or dependency/package name, when a file+line is not the right anchor."
+            }
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "description": "Optional, scanner-specific extras. The policy engine may ignore all of this; AI-triage uses it.",
+          "additionalProperties": true,
+          "properties": {
+            "cve": { "type": "array", "items": { "type": "string" } },
+            "cwe": { "type": "array", "items": { "type": "string" } },
+            "owasp": { "type": "array", "items": { "type": "string" } },
+            "package": { "type": ["string", "null"] },
+            "installed_version": { "type": ["string", "null"] },
+            "fixed_version": { "type": ["string", "null"] },
+            "references": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "remediation": {
+          "type": ["string", "null"],
+          "description": "Short fix guidance pulled from the tool, or empty for AI-triage to fill in."
+        },
+        "raw_severity": {
+          "type": ["string", "null"],
+          "description": "The tool's original severity string, kept for traceability/debugging."
+        }
+      }
+    }
+  }
+}

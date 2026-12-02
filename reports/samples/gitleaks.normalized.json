@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0",
+  "pipeline": {
+    "repository": "local",
+    "commit": "local",
+    "branch": "local",
+    "run_id": "local",
+    "generated_at": "2026-12-02T17:57:52.806299+00:00"
+  },
+  "summary": {
+    "total": 4,
+    "by_severity": {
+      "critical": 4,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "info": 0
+    },
+    "by_scanner": {
+      "gitleaks": 4
+    }
+  },
+  "findings": [
+    {
+      "id": "767c60926007a3bd",
+      "scanner": "gitleaks",
+      "category": "secret",
+      "rule_id": "generic-api-key",
+      "title": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+      "description": "A secret matching rule 'generic-api-key' was found in tests/vulnerable/secrets/config.py. Committed credentials must be rotated, not just removed.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/secrets/config.py",
+        "start_line": 12,
+        "end_line": 12,
+        "resource": null
+      },
+      "metadata": {
+        "entropy": 5.221928,
+        "references": []
+      },
+      "remediation": "Remove the secret, rotate the credential at its source, and load it from a secret manager / CI secret instead.",
+      "raw_severity": null
+    },
+    {
+      "id": "748f8070ad8e56b7",
+      "scanner": "gitleaks",
+      "category": "secret",
+      "rule_id": "aws-access-token",
+      "title": "Identified a pattern that may indicate AWS credentials, risking unauthorized cloud resource access and data breaches on AWS platforms.",
+      "description": "A secret matching rule 'aws-access-token' was found in tests/vulnerable/secrets/config.py. Committed credentials must be rotated, not just removed.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/secrets/config.py",
+        "start_line": 11,
+        "end_line": 11,
+        "resource": null
+      },
+      "metadata": {
+        "entropy": 4.121928,
+        "references": []
+      },
+      "remediation": "Remove the secret, rotate the credential at its source, and load it from a secret manager / CI secret instead.",
+      "raw_severity": null
+    },
+    {
+      "id": "e5d95a38e52c9b6a",
+      "scanner": "gitleaks",
+      "category": "secret",
+      "rule_id": "generic-db-connection-string",
+      "title": "Database connection string with inline credentials",
+      "description": "A secret matching rule 'generic-db-connection-string' was found in tests/vulnerable/secrets/config.py. Committed credentials must be rotated, not just removed.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/secrets/config.py",
+        "start_line": 15,
+        "end_line": 15,
+        "resource": null
+      },
+      "metadata": {
+        "entropy": 2.75,
+        "references": []
+      },
+      "remediation": "Remove the secret, rotate the credential at its source, and load it from a secret manager / CI secret instead.",
+      "raw_severity": null
+    },
+    {
+      "id": "7e07dcaf943180d2",
+      "scanner": "gitleaks",
+      "category": "secret",
+      "rule_id": "slack-bot-token",
+      "title": "Identified a Slack Bot token, which may compromise bot integrations and communication channel security.",
+      "description": "A secret matching rule 'slack-bot-token' was found in tests/vulnerable/secrets/config.py. Committed credentials must be rotated, not just removed.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/secrets/config.py",
+        "start_line": 18,
+        "end_line": 18,
+        "resource": null
+      },
+      "metadata": {
+        "entropy": 5.0303946,
+        "references": []
+      },
+      "remediation": "Remove the secret, rotate the credential at its source, and load it from a secret manager / CI secret instead.",
+      "raw_severity": null
+    }
+  ]
+}

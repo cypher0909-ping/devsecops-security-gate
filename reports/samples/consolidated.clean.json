@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0",
+  "pipeline": {
+    "repository": "local",
+    "commit": "local",
+    "branch": "local",
+    "run_id": "local",
+    "generated_at": "2026-12-02T18:00:03.060238+00:00"
+  },
+  "summary": {
+    "total": 6,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 6,
+      "low": 0,
+      "info": 0
+    },
+    "by_scanner": {
+      "checkov": 6
+    }
+  },
+  "findings": [
+    {
+      "id": "373954c0163a6930",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_189",
+      "title": "Ensure EBS Volume is encrypted by KMS using a customer managed Key (CMK)",
+      "description": "Terraform resource 'aws_ebs_volume.data' failed check CKV_AWS_189.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 49,
+        "end_line": 53,
+        "resource": "aws_ebs_volume.data"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "b843934b2d7ba1d4",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV2_AWS_62",
+      "title": "Ensure S3 buckets should have event notifications enabled",
+      "description": "Terraform resource 'aws_s3_bucket.private' failed check CKV2_AWS_62.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 8,
+        "end_line": 10,
+        "resource": "aws_s3_bucket.private"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "67b46f14b3f2902c",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_18",
+      "title": "Ensure the S3 bucket has access logging enabled",
+      "description": "Terraform resource 'aws_s3_bucket.private' failed check CKV_AWS_18.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 8,
+        "end_line": 10,
+        "resource": "aws_s3_bucket.private"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "e12b4814898a86fd",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV2_AWS_5",
+      "title": "Ensure that Security Groups are attached to another resource",
+      "description": "Terraform resource 'aws_security_group.restricted' failed check CKV2_AWS_5.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 36,
+        "end_line": 47,
+        "resource": "aws_security_group.restricted"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "2e0242388727079d",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV2_AWS_61",
+      "title": "Ensure that an S3 bucket has a lifecycle configuration",
+      "description": "Terraform resource 'aws_s3_bucket.private' failed check CKV2_AWS_61.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 8,
+        "end_line": 10,
+        "resource": "aws_s3_bucket.private"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "77dbe3ddd1b34768",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_144",
+      "title": "Ensure that S3 bucket has cross-region replication enabled",
+      "description": "Terraform resource 'aws_s3_bucket.private' failed check CKV_AWS_144.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 8,
+        "end_line": 10,
+        "resource": "aws_s3_bucket.private"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    }
+  ]
+}

@@ -1,0 +1,377 @@
+{
+  "schema_version": "1.0",
+  "pipeline": {
+    "repository": "local",
+    "commit": "local",
+    "branch": "local",
+    "run_id": "local",
+    "generated_at": "2026-12-02T17:57:52.832153+00:00"
+  },
+  "summary": {
+    "total": 11,
+    "by_severity": {
+      "critical": 3,
+      "high": 6,
+      "medium": 2,
+      "low": 0,
+      "info": 0
+    },
+    "by_scanner": {
+      "trivy": 11
+    }
+  },
+  "findings": [
+    {
+      "id": "b39c2799293aa55c",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2020-14343",
+      "title": "PyYAML: arbitrary code execution through full_load/FullLoader",
+      "description": "A vulnerability in PyYAML allows arbitrary code execution when untrusted YAML is processed with the FullLoader/full_load path, bypassing the CVE-2020-1747 fix.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "PyYAML"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2020-14343"
+        ],
+        "cwe": [
+          "CWE-20"
+        ],
+        "package": "PyYAML",
+        "installed_version": "3.13",
+        "fixed_version": "5.4",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2020-14343"
+        ]
+      },
+      "remediation": "Upgrade PyYAML to 5.4.",
+      "raw_severity": "CRITICAL"
+    },
+    {
+      "id": "821606912b71e04e",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2020-1747",
+      "title": "PyYAML: arbitrary code execution via the yaml.load() full loader",
+      "description": "yaml.load() with the default or FullLoader could construct arbitrary Python objects, leading to code execution on untrusted input.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "PyYAML"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2020-1747"
+        ],
+        "cwe": [
+          "CWE-502"
+        ],
+        "package": "PyYAML",
+        "installed_version": "3.13",
+        "fixed_version": "5.3.1",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2020-1747"
+        ]
+      },
+      "remediation": "Upgrade PyYAML to 5.3.1.",
+      "raw_severity": "CRITICAL"
+    },
+    {
+      "id": "da479e847d70c750",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2020-36242",
+      "title": "python-cryptography: buffer overflow in symmetric decryption of very large payloads",
+      "description": "A flaw in the symmetric cipher decryption of very large (2GB+) payloads could trigger an integer overflow and memory corruption.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "cryptography"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2020-36242"
+        ],
+        "cwe": [
+          "CWE-190"
+        ],
+        "package": "cryptography",
+        "installed_version": "2.3",
+        "fixed_version": "3.3.2",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2020-36242"
+        ]
+      },
+      "remediation": "Upgrade cryptography to 3.3.2.",
+      "raw_severity": "CRITICAL"
+    },
+    {
+      "id": "4d679480345a3885",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2018-18074",
+      "title": "python-requests: credentials leaked to a different host on redirect",
+      "description": "requests before 2.20.0 sends the HTTP Authorization header to the redirected host when following a cross-origin redirect over HTTP, leaking credentials.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "requests"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2018-18074"
+        ],
+        "cwe": [
+          "CWE-200"
+        ],
+        "package": "requests",
+        "installed_version": "2.19.1",
+        "fixed_version": "2.20.0",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2018-18074"
+        ]
+      },
+      "remediation": "Upgrade requests to 2.20.0.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "6202930093b03f6b",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2021-33503",
+      "title": "python-urllib3: ReDoS when URL contains many @ characters",
+      "description": "A denial of service via catastrophic backtracking when parsing a crafted URL authority component.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "urllib3"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2021-33503"
+        ],
+        "cwe": [
+          "CWE-400"
+        ],
+        "package": "urllib3",
+        "installed_version": "1.24.1",
+        "fixed_version": "1.26.5",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2021-33503"
+        ]
+      },
+      "remediation": "Upgrade urllib3 to 1.26.5.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "67795207eec689f8",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2019-11324",
+      "title": "python-urllib3: improper certificate validation with custom CA",
+      "description": "urllib3 mishandles certificate validation when a custom CA bundle and specific SSL context options are combined.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "urllib3"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2019-11324"
+        ],
+        "cwe": [
+          "CWE-295"
+        ],
+        "package": "urllib3",
+        "installed_version": "1.24.1",
+        "fixed_version": "1.24.2",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2019-11324"
+        ]
+      },
+      "remediation": "Upgrade urllib3 to 1.24.2.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "60efc2523154c5c3",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2019-10906",
+      "title": "python-jinja2: sandbox escape via str.format_map",
+      "description": "The Jinja2 sandbox could be escaped through str.format_map, allowing access to restricted attributes.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "Jinja2"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2019-10906"
+        ],
+        "cwe": [
+          "CWE-693"
+        ],
+        "package": "Jinja2",
+        "installed_version": "2.10",
+        "fixed_version": "2.10.1",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2019-10906"
+        ]
+      },
+      "remediation": "Upgrade Jinja2 to 2.10.1.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "3d25ab5ec5322361",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2023-25577",
+      "title": "python-werkzeug: DoS via multipart form parsing of many fields",
+      "description": "Werkzeug's multipart form data parser allocates excessive resources when parsing a request with a very large number of parts, enabling denial of service.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "Werkzeug"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2023-25577"
+        ],
+        "cwe": [
+          "CWE-400"
+        ],
+        "package": "Werkzeug",
+        "installed_version": "0.14.1",
+        "fixed_version": "2.2.3",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2023-25577"
+        ]
+      },
+      "remediation": "Upgrade Werkzeug to 2.2.3.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "ad20437aa9a6f60a",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2018-1000656",
+      "title": "python-flask: denial of service via crafted JSON with wrong encoding",
+      "description": "Flask before 0.12.3 is vulnerable to denial of service when handling JSON requests with an incorrect encoding.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "Flask"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2018-1000656"
+        ],
+        "cwe": [
+          "CWE-400"
+        ],
+        "package": "Flask",
+        "installed_version": "0.12.2",
+        "fixed_version": "0.12.3",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2018-1000656"
+        ]
+      },
+      "remediation": "Upgrade Flask to 0.12.3.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "8be6406e389ee40e",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2019-11236",
+      "title": "python-urllib3: CRLF injection via the request path",
+      "description": "urllib3 allows CRLF injection if an attacker controls the request path, enabling header injection.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "urllib3"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2019-11236"
+        ],
+        "cwe": [
+          "CWE-93"
+        ],
+        "package": "urllib3",
+        "installed_version": "1.24.1",
+        "fixed_version": "1.24.3",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2019-11236"
+        ]
+      },
+      "remediation": "Upgrade urllib3 to 1.24.3.",
+      "raw_severity": "MEDIUM"
+    },
+    {
+      "id": "ce612727d1f7d802",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2020-28493",
+      "title": "python-jinja2: ReDoS in the urlize filter",
+      "description": "A regular expression denial of service in the urlize filter when processing crafted input.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "Jinja2"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2020-28493"
+        ],
+        "cwe": [
+          "CWE-400"
+        ],
+        "package": "Jinja2",
+        "installed_version": "2.10",
+        "fixed_version": "2.11.3",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2020-28493"
+        ]
+      },
+      "remediation": "Upgrade Jinja2 to 2.11.3.",
+      "raw_severity": "MEDIUM"
+    }
+  ]
+}

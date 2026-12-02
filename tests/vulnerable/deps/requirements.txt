@@ -1,0 +1,10 @@
+# INTENTIONALLY VULNERABLE — test fixture for the Trivy (dependency) scanner.
+# These are old, pinned versions with well-known published CVEs. Trivy will
+# report them against its vulnerability database at scan time.
+Flask==0.12.2
+Werkzeug==0.14.1
+requests==2.19.1
+urllib3==1.24.1
+PyYAML==3.13
+Jinja2==2.10
+cryptography==2.3

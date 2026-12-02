@@ -1,0 +1,136 @@
+{
+  "_note": "REPRESENTATIVE SAMPLE. Trivy's binary, its vulnerability DB (ghcr.io) and its apt repo were all blocked in the build sandbox, so this file was produced offline in Trivy's real `trivy fs --format json` schema using actual published CVEs for the pinned versions in tests/vulnerable/deps/requirements.txt. The live GitHub Actions run replaces this with real Trivy output. The field names and shape match Trivy exactly, so the normalizer parses this identically to a live report.",
+  "SchemaVersion": 2,
+  "ArtifactName": "tests/vulnerable/deps",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "tests/vulnerable/deps/requirements.txt",
+      "Class": "lang-pkgs",
+      "Type": "pip",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2020-14343",
+          "PkgName": "PyYAML",
+          "InstalledVersion": "3.13",
+          "FixedVersion": "5.4",
+          "Severity": "CRITICAL",
+          "Title": "PyYAML: arbitrary code execution through full_load/FullLoader",
+          "Description": "A vulnerability in PyYAML allows arbitrary code execution when untrusted YAML is processed with the FullLoader/full_load path, bypassing the CVE-2020-1747 fix.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2020-14343",
+          "CweIDs": ["CWE-20"]
+        },
+        {
+          "VulnerabilityID": "CVE-2020-1747",
+          "PkgName": "PyYAML",
+          "InstalledVersion": "3.13",
+          "FixedVersion": "5.3.1",
+          "Severity": "CRITICAL",
+          "Title": "PyYAML: arbitrary code execution via the yaml.load() full loader",
+          "Description": "yaml.load() with the default or FullLoader could construct arbitrary Python objects, leading to code execution on untrusted input.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2020-1747",
+          "CweIDs": ["CWE-502"]
+        },
+        {
+          "VulnerabilityID": "CVE-2020-36242",
+          "PkgName": "cryptography",
+          "InstalledVersion": "2.3",
+          "FixedVersion": "3.3.2",
+          "Severity": "CRITICAL",
+          "Title": "python-cryptography: buffer overflow in symmetric decryption of very large payloads",
+          "Description": "A flaw in the symmetric cipher decryption of very large (2GB+) payloads could trigger an integer overflow and memory corruption.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2020-36242",
+          "CweIDs": ["CWE-190"]
+        },
+        {
+          "VulnerabilityID": "CVE-2018-18074",
+          "PkgName": "requests",
+          "InstalledVersion": "2.19.1",
+          "FixedVersion": "2.20.0",
+          "Severity": "HIGH",
+          "Title": "python-requests: credentials leaked to a different host on redirect",
+          "Description": "requests before 2.20.0 sends the HTTP Authorization header to the redirected host when following a cross-origin redirect over HTTP, leaking credentials.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2018-18074",
+          "CweIDs": ["CWE-200"]
+        },
+        {
+          "VulnerabilityID": "CVE-2021-33503",
+          "PkgName": "urllib3",
+          "InstalledVersion": "1.24.1",
+          "FixedVersion": "1.26.5",
+          "Severity": "HIGH",
+          "Title": "python-urllib3: ReDoS when URL contains many @ characters",
+          "Description": "A denial of service via catastrophic backtracking when parsing a crafted URL authority component.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2021-33503",
+          "CweIDs": ["CWE-400"]
+        },
+        {
+          "VulnerabilityID": "CVE-2019-11324",
+          "PkgName": "urllib3",
+          "InstalledVersion": "1.24.1",
+          "FixedVersion": "1.24.2",
+          "Severity": "HIGH",
+          "Title": "python-urllib3: improper certificate validation with custom CA",
+          "Description": "urllib3 mishandles certificate validation when a custom CA bundle and specific SSL context options are combined.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2019-11324",
+          "CweIDs": ["CWE-295"]
+        },
+        {
+          "VulnerabilityID": "CVE-2019-10906",
+          "PkgName": "Jinja2",
+          "InstalledVersion": "2.10",
+          "FixedVersion": "2.10.1",
+          "Severity": "HIGH",
+          "Title": "python-jinja2: sandbox escape via str.format_map",
+          "Description": "The Jinja2 sandbox could be escaped through str.format_map, allowing access to restricted attributes.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2019-10906",
+          "CweIDs": ["CWE-693"]
+        },
+        {
+          "VulnerabilityID": "CVE-2023-25577",
+          "PkgName": "Werkzeug",
+          "InstalledVersion": "0.14.1",
+          "FixedVersion": "2.2.3",
+          "Severity": "HIGH",
+          "Title": "python-werkzeug: DoS via multipart form parsing of many fields",
+          "Description": "Werkzeug's multipart form data parser allocates excessive resources when parsing a request with a very large number of parts, enabling denial of service.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2023-25577",
+          "CweIDs": ["CWE-400"]
+        },
+        {
+          "VulnerabilityID": "CVE-2018-1000656",
+          "PkgName": "Flask",
+          "InstalledVersion": "0.12.2",
+          "FixedVersion": "0.12.3",
+          "Severity": "HIGH",
+          "Title": "python-flask: denial of service via crafted JSON with wrong encoding",
+          "Description": "Flask before 0.12.3 is vulnerable to denial of service when handling JSON requests with an incorrect encoding.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2018-1000656",
+          "CweIDs": ["CWE-400"]
+        },
+        {
+          "VulnerabilityID": "CVE-2019-11236",
+          "PkgName": "urllib3",
+          "InstalledVersion": "1.24.1",
+          "FixedVersion": "1.24.3",
+          "Severity": "MEDIUM",
+          "Title": "python-urllib3: CRLF injection via the request path",
+          "Description": "urllib3 allows CRLF injection if an attacker controls the request path, enabling header injection.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2019-11236",
+          "CweIDs": ["CWE-93"]
+        },
+        {
+          "VulnerabilityID": "CVE-2020-28493",
+          "PkgName": "Jinja2",
+          "InstalledVersion": "2.10",
+          "FixedVersion": "2.11.3",
+          "Severity": "MEDIUM",
+          "Title": "python-jinja2: ReDoS in the urlize filter",
+          "Description": "A regular expression denial of service in the urlize filter when processing crafted input.",
+          "PrimaryURL": "https://nvd.nist.gov/vuln/detail/CVE-2020-28493",
+          "CweIDs": ["CWE-400"]
+        }
+      ]
+    }
+  ]
+}

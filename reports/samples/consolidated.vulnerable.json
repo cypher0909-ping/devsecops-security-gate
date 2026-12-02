@@ -1,0 +1,997 @@
+{
+  "schema_version": "1.0",
+  "pipeline": {
+    "repository": "local",
+    "commit": "local",
+    "branch": "local",
+    "run_id": "local",
+    "generated_at": "2026-12-02T17:57:32.257258+00:00"
+  },
+  "summary": {
+    "total": 38,
+    "by_severity": {
+      "critical": 7,
+      "high": 10,
+      "medium": 21,
+      "low": 0,
+      "info": 0
+    },
+    "by_scanner": {
+      "semgrep": 7,
+      "gitleaks": 4,
+      "trivy": 11,
+      "checkov": 16
+    }
+  },
+  "findings": [
+    {
+      "id": "767c60926007a3bd",
+      "scanner": "gitleaks",
+      "category": "secret",
+      "rule_id": "generic-api-key",
+      "title": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+      "description": "A secret matching rule 'generic-api-key' was found in tests/vulnerable/secrets/config.py. Committed credentials must be rotated, not just removed.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/secrets/config.py",
+        "start_line": 12,
+        "end_line": 12,
+        "resource": null
+      },
+      "metadata": {
+        "entropy": 5.221928,
+        "references": []
+      },
+      "remediation": "Remove the secret, rotate the credential at its source, and load it from a secret manager / CI secret instead.",
+      "raw_severity": null
+    },
+    {
+      "id": "748f8070ad8e56b7",
+      "scanner": "gitleaks",
+      "category": "secret",
+      "rule_id": "aws-access-token",
+      "title": "Identified a pattern that may indicate AWS credentials, risking unauthorized cloud resource access and data breaches on AWS platforms.",
+      "description": "A secret matching rule 'aws-access-token' was found in tests/vulnerable/secrets/config.py. Committed credentials must be rotated, not just removed.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/secrets/config.py",
+        "start_line": 11,
+        "end_line": 11,
+        "resource": null
+      },
+      "metadata": {
+        "entropy": 4.121928,
+        "references": []
+      },
+      "remediation": "Remove the secret, rotate the credential at its source, and load it from a secret manager / CI secret instead.",
+      "raw_severity": null
+    },
+    {
+      "id": "e5d95a38e52c9b6a",
+      "scanner": "gitleaks",
+      "category": "secret",
+      "rule_id": "generic-db-connection-string",
+      "title": "Database connection string with inline credentials",
+      "description": "A secret matching rule 'generic-db-connection-string' was found in tests/vulnerable/secrets/config.py. Committed credentials must be rotated, not just removed.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/secrets/config.py",
+        "start_line": 15,
+        "end_line": 15,
+        "resource": null
+      },
+      "metadata": {
+        "entropy": 2.75,
+        "references": []
+      },
+      "remediation": "Remove the secret, rotate the credential at its source, and load it from a secret manager / CI secret instead.",
+      "raw_severity": null
+    },
+    {
+      "id": "7e07dcaf943180d2",
+      "scanner": "gitleaks",
+      "category": "secret",
+      "rule_id": "slack-bot-token",
+      "title": "Identified a Slack Bot token, which may compromise bot integrations and communication channel security.",
+      "description": "A secret matching rule 'slack-bot-token' was found in tests/vulnerable/secrets/config.py. Committed credentials must be rotated, not just removed.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/secrets/config.py",
+        "start_line": 18,
+        "end_line": 18,
+        "resource": null
+      },
+      "metadata": {
+        "entropy": 5.0303946,
+        "references": []
+      },
+      "remediation": "Remove the secret, rotate the credential at its source, and load it from a secret manager / CI secret instead.",
+      "raw_severity": null
+    },
+    {
+      "id": "b39c2799293aa55c",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2020-14343",
+      "title": "PyYAML: arbitrary code execution through full_load/FullLoader",
+      "description": "A vulnerability in PyYAML allows arbitrary code execution when untrusted YAML is processed with the FullLoader/full_load path, bypassing the CVE-2020-1747 fix.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "PyYAML"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2020-14343"
+        ],
+        "cwe": [
+          "CWE-20"
+        ],
+        "package": "PyYAML",
+        "installed_version": "3.13",
+        "fixed_version": "5.4",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2020-14343"
+        ]
+      },
+      "remediation": "Upgrade PyYAML to 5.4.",
+      "raw_severity": "CRITICAL"
+    },
+    {
+      "id": "821606912b71e04e",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2020-1747",
+      "title": "PyYAML: arbitrary code execution via the yaml.load() full loader",
+      "description": "yaml.load() with the default or FullLoader could construct arbitrary Python objects, leading to code execution on untrusted input.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "PyYAML"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2020-1747"
+        ],
+        "cwe": [
+          "CWE-502"
+        ],
+        "package": "PyYAML",
+        "installed_version": "3.13",
+        "fixed_version": "5.3.1",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2020-1747"
+        ]
+      },
+      "remediation": "Upgrade PyYAML to 5.3.1.",
+      "raw_severity": "CRITICAL"
+    },
+    {
+      "id": "da479e847d70c750",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2020-36242",
+      "title": "python-cryptography: buffer overflow in symmetric decryption of very large payloads",
+      "description": "A flaw in the symmetric cipher decryption of very large (2GB+) payloads could trigger an integer overflow and memory corruption.",
+      "severity": "critical",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "cryptography"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2020-36242"
+        ],
+        "cwe": [
+          "CWE-190"
+        ],
+        "package": "cryptography",
+        "installed_version": "2.3",
+        "fixed_version": "3.3.2",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2020-36242"
+        ]
+      },
+      "remediation": "Upgrade cryptography to 3.3.2.",
+      "raw_severity": "CRITICAL"
+    },
+    {
+      "id": "bcf89e4376827840",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-os-system-injection",
+      "title": "python-os-system-injection",
+      "description": "OS command injection: untrusted input passed to os.system().",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 22,
+        "end_line": 22,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-78: OS Command Injection"
+        ],
+        "owasp": [
+          "A03:2021 - Injection"
+        ],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "ERROR"
+    },
+    {
+      "id": "b6eecaf015790bd7",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-subprocess-shell-true",
+      "title": "python-subprocess-shell-true",
+      "description": "Command executed with shell=True; untrusted input can inject commands.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 29,
+        "end_line": 29,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-78: OS Command Injection"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "ERROR"
+    },
+    {
+      "id": "f197a1bef502285f",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-eval-exec",
+      "title": "python-eval-exec",
+      "description": "Use of eval()/exec() on dynamic input allows arbitrary code execution.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 36,
+        "end_line": 36,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-95: Eval Injection"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "ERROR"
+    },
+    {
+      "id": "f8e638e0627f62dd",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-insecure-deserialization",
+      "title": "python-insecure-deserialization",
+      "description": "Insecure deserialization with pickle.loads() can execute code.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 43,
+        "end_line": 43,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-502: Deserialization of Untrusted Data"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "ERROR"
+    },
+    {
+      "id": "4d679480345a3885",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2018-18074",
+      "title": "python-requests: credentials leaked to a different host on redirect",
+      "description": "requests before 2.20.0 sends the HTTP Authorization header to the redirected host when following a cross-origin redirect over HTTP, leaking credentials.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "requests"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2018-18074"
+        ],
+        "cwe": [
+          "CWE-200"
+        ],
+        "package": "requests",
+        "installed_version": "2.19.1",
+        "fixed_version": "2.20.0",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2018-18074"
+        ]
+      },
+      "remediation": "Upgrade requests to 2.20.0.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "6202930093b03f6b",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2021-33503",
+      "title": "python-urllib3: ReDoS when URL contains many @ characters",
+      "description": "A denial of service via catastrophic backtracking when parsing a crafted URL authority component.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "urllib3"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2021-33503"
+        ],
+        "cwe": [
+          "CWE-400"
+        ],
+        "package": "urllib3",
+        "installed_version": "1.24.1",
+        "fixed_version": "1.26.5",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2021-33503"
+        ]
+      },
+      "remediation": "Upgrade urllib3 to 1.26.5.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "67795207eec689f8",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2019-11324",
+      "title": "python-urllib3: improper certificate validation with custom CA",
+      "description": "urllib3 mishandles certificate validation when a custom CA bundle and specific SSL context options are combined.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "urllib3"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2019-11324"
+        ],
+        "cwe": [
+          "CWE-295"
+        ],
+        "package": "urllib3",
+        "installed_version": "1.24.1",
+        "fixed_version": "1.24.2",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2019-11324"
+        ]
+      },
+      "remediation": "Upgrade urllib3 to 1.24.2.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "60efc2523154c5c3",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2019-10906",
+      "title": "python-jinja2: sandbox escape via str.format_map",
+      "description": "The Jinja2 sandbox could be escaped through str.format_map, allowing access to restricted attributes.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "Jinja2"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2019-10906"
+        ],
+        "cwe": [
+          "CWE-693"
+        ],
+        "package": "Jinja2",
+        "installed_version": "2.10",
+        "fixed_version": "2.10.1",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2019-10906"
+        ]
+      },
+      "remediation": "Upgrade Jinja2 to 2.10.1.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "3d25ab5ec5322361",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2023-25577",
+      "title": "python-werkzeug: DoS via multipart form parsing of many fields",
+      "description": "Werkzeug's multipart form data parser allocates excessive resources when parsing a request with a very large number of parts, enabling denial of service.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "Werkzeug"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2023-25577"
+        ],
+        "cwe": [
+          "CWE-400"
+        ],
+        "package": "Werkzeug",
+        "installed_version": "0.14.1",
+        "fixed_version": "2.2.3",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2023-25577"
+        ]
+      },
+      "remediation": "Upgrade Werkzeug to 2.2.3.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "ad20437aa9a6f60a",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2018-1000656",
+      "title": "python-flask: denial of service via crafted JSON with wrong encoding",
+      "description": "Flask before 0.12.3 is vulnerable to denial of service when handling JSON requests with an incorrect encoding.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "Flask"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2018-1000656"
+        ],
+        "cwe": [
+          "CWE-400"
+        ],
+        "package": "Flask",
+        "installed_version": "0.12.2",
+        "fixed_version": "0.12.3",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2018-1000656"
+        ]
+      },
+      "remediation": "Upgrade Flask to 0.12.3.",
+      "raw_severity": "HIGH"
+    },
+    {
+      "id": "f2c1f7351483ae28",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-yaml-unsafe-load",
+      "title": "python-yaml-unsafe-load",
+      "description": "yaml.load() without SafeLoader can construct arbitrary objects.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 49,
+        "end_line": 49,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-502: Deserialization of Untrusted Data"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "WARNING"
+    },
+    {
+      "id": "0f63fd4d50563691",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-weak-hash-md5",
+      "title": "python-weak-hash-md5",
+      "description": "Weak hashing algorithm (MD5) used; unsuitable for passwords/integrity.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 54,
+        "end_line": 54,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "WARNING"
+    },
+    {
+      "id": "ca54b0b77aaf529a",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-flask-debug-true",
+      "title": "python-flask-debug-true",
+      "description": "Flask app run with debug=True exposes an interactive debugger.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 59,
+        "end_line": 59,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-489: Active Debug Code"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "WARNING"
+    },
+    {
+      "id": "8be6406e389ee40e",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2019-11236",
+      "title": "python-urllib3: CRLF injection via the request path",
+      "description": "urllib3 allows CRLF injection if an attacker controls the request path, enabling header injection.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "urllib3"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2019-11236"
+        ],
+        "cwe": [
+          "CWE-93"
+        ],
+        "package": "urllib3",
+        "installed_version": "1.24.1",
+        "fixed_version": "1.24.3",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2019-11236"
+        ]
+      },
+      "remediation": "Upgrade urllib3 to 1.24.3.",
+      "raw_severity": "MEDIUM"
+    },
+    {
+      "id": "ce612727d1f7d802",
+      "scanner": "trivy",
+      "category": "vulnerability",
+      "rule_id": "CVE-2020-28493",
+      "title": "python-jinja2: ReDoS in the urlize filter",
+      "description": "A regular expression denial of service in the urlize filter when processing crafted input.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/deps/requirements.txt",
+        "start_line": null,
+        "end_line": null,
+        "resource": "Jinja2"
+      },
+      "metadata": {
+        "cve": [
+          "CVE-2020-28493"
+        ],
+        "cwe": [
+          "CWE-400"
+        ],
+        "package": "Jinja2",
+        "installed_version": "2.10",
+        "fixed_version": "2.11.3",
+        "references": [
+          "https://nvd.nist.gov/vuln/detail/CVE-2020-28493"
+        ]
+      },
+      "remediation": "Upgrade Jinja2 to 2.11.3.",
+      "raw_severity": "MEDIUM"
+    },
+    {
+      "id": "460098e56bf0006f",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_24",
+      "title": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22",
+      "description": "Terraform resource 'aws_security_group.wide_open' failed check CKV_AWS_24.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 19,
+        "end_line": 36,
+        "resource": "aws_security_group.wide_open"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "da360d70e045eff3",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_260",
+      "title": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 80",
+      "description": "Terraform resource 'aws_security_group.wide_open' failed check CKV_AWS_260.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 19,
+        "end_line": 36,
+        "resource": "aws_security_group.wide_open"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "abdb6396da71357a",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_277",
+      "title": "Ensure no security groups allow ingress from 0.0.0.0:0 to port -1",
+      "description": "Terraform resource 'aws_security_group.wide_open' failed check CKV_AWS_277.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 19,
+        "end_line": 36,
+        "resource": "aws_security_group.wide_open"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "667615b582ec919b",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_23",
+      "title": "Ensure every security group and rule has a description",
+      "description": "Terraform resource 'aws_security_group.wide_open' failed check CKV_AWS_23.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 19,
+        "end_line": 36,
+        "resource": "aws_security_group.wide_open"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "58376bc3e7d67ce3",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_25",
+      "title": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 3389",
+      "description": "Terraform resource 'aws_security_group.wide_open' failed check CKV_AWS_25.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 19,
+        "end_line": 36,
+        "resource": "aws_security_group.wide_open"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "4880415114b4f7a8",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_189",
+      "title": "Ensure EBS Volume is encrypted by KMS using a customer managed Key (CMK)",
+      "description": "Terraform resource 'aws_ebs_volume.data' failed check CKV_AWS_189.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 39,
+        "end_line": 43,
+        "resource": "aws_ebs_volume.data"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "c7e1cd2664f10e91",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_3",
+      "title": "Ensure all data stored in the EBS is securely encrypted",
+      "description": "Terraform resource 'aws_ebs_volume.data' failed check CKV_AWS_3.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 39,
+        "end_line": 43,
+        "resource": "aws_ebs_volume.data"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "5878f9b845cb5c8f",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV2_AWS_6",
+      "title": "Ensure that S3 bucket has a Public Access block",
+      "description": "Terraform resource 'aws_s3_bucket.public' failed check CKV2_AWS_6.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 11,
+        "end_line": 14,
+        "resource": "aws_s3_bucket.public"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "8cc04e76c6ad1423",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV2_AWS_62",
+      "title": "Ensure S3 buckets should have event notifications enabled",
+      "description": "Terraform resource 'aws_s3_bucket.public' failed check CKV2_AWS_62.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 11,
+        "end_line": 14,
+        "resource": "aws_s3_bucket.public"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "dc78bd6c3028d43f",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_18",
+      "title": "Ensure the S3 bucket has access logging enabled",
+      "description": "Terraform resource 'aws_s3_bucket.public' failed check CKV_AWS_18.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 11,
+        "end_line": 14,
+        "resource": "aws_s3_bucket.public"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "2d55557d90525c1d",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV2_AWS_5",
+      "title": "Ensure that Security Groups are attached to another resource",
+      "description": "Terraform resource 'aws_security_group.wide_open' failed check CKV2_AWS_5.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 19,
+        "end_line": 36,
+        "resource": "aws_security_group.wide_open"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "fc255396dd3aceee",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV2_AWS_61",
+      "title": "Ensure that an S3 bucket has a lifecycle configuration",
+      "description": "Terraform resource 'aws_s3_bucket.public' failed check CKV2_AWS_61.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 11,
+        "end_line": 14,
+        "resource": "aws_s3_bucket.public"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "803984b30e2a5100",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_144",
+      "title": "Ensure that S3 bucket has cross-region replication enabled",
+      "description": "Terraform resource 'aws_s3_bucket.public' failed check CKV_AWS_144.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 11,
+        "end_line": 14,
+        "resource": "aws_s3_bucket.public"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "8d779200f98db234",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_20",
+      "title": "S3 Bucket has an ACL defined which allows public READ access.",
+      "description": "Terraform resource 'aws_s3_bucket.public' failed check CKV_AWS_20.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 11,
+        "end_line": 14,
+        "resource": "aws_s3_bucket.public"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "2ad29cd4b04b11d3",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_21",
+      "title": "Ensure all data stored in the S3 bucket have versioning enabled",
+      "description": "Terraform resource 'aws_s3_bucket.public' failed check CKV_AWS_21.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 11,
+        "end_line": 14,
+        "resource": "aws_s3_bucket.public"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    },
+    {
+      "id": "f3bc30b3d64df587",
+      "scanner": "checkov",
+      "category": "iac",
+      "rule_id": "CKV_AWS_145",
+      "title": "Ensure that S3 buckets are encrypted with KMS by default",
+      "description": "Terraform resource 'aws_s3_bucket.public' failed check CKV_AWS_145.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "/main.tf",
+        "start_line": 11,
+        "end_line": 14,
+        "resource": "aws_s3_bucket.public"
+      },
+      "metadata": {
+        "framework": "terraform",
+        "references": []
+      },
+      "remediation": "Apply the secure Terraform configuration for this resource.",
+      "raw_severity": null
+    }
+  ]
+}

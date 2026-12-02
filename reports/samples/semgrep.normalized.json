@@ -1,0 +1,202 @@
+{
+  "schema_version": "1.0",
+  "pipeline": {
+    "repository": "local",
+    "commit": "local",
+    "branch": "local",
+    "run_id": "local",
+    "generated_at": "2026-12-02T17:57:52.770071+00:00"
+  },
+  "summary": {
+    "total": 7,
+    "by_severity": {
+      "critical": 0,
+      "high": 4,
+      "medium": 3,
+      "low": 0,
+      "info": 0
+    },
+    "by_scanner": {
+      "semgrep": 7
+    }
+  },
+  "findings": [
+    {
+      "id": "bcf89e4376827840",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-os-system-injection",
+      "title": "python-os-system-injection",
+      "description": "OS command injection: untrusted input passed to os.system().",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 22,
+        "end_line": 22,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-78: OS Command Injection"
+        ],
+        "owasp": [
+          "A03:2021 - Injection"
+        ],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "ERROR"
+    },
+    {
+      "id": "b6eecaf015790bd7",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-subprocess-shell-true",
+      "title": "python-subprocess-shell-true",
+      "description": "Command executed with shell=True; untrusted input can inject commands.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 29,
+        "end_line": 29,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-78: OS Command Injection"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "ERROR"
+    },
+    {
+      "id": "f197a1bef502285f",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-eval-exec",
+      "title": "python-eval-exec",
+      "description": "Use of eval()/exec() on dynamic input allows arbitrary code execution.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 36,
+        "end_line": 36,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-95: Eval Injection"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "ERROR"
+    },
+    {
+      "id": "f8e638e0627f62dd",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-insecure-deserialization",
+      "title": "python-insecure-deserialization",
+      "description": "Insecure deserialization with pickle.loads() can execute code.",
+      "severity": "high",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 43,
+        "end_line": 43,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-502: Deserialization of Untrusted Data"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "ERROR"
+    },
+    {
+      "id": "f2c1f7351483ae28",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-yaml-unsafe-load",
+      "title": "python-yaml-unsafe-load",
+      "description": "yaml.load() without SafeLoader can construct arbitrary objects.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 49,
+        "end_line": 49,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-502: Deserialization of Untrusted Data"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "WARNING"
+    },
+    {
+      "id": "0f63fd4d50563691",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-weak-hash-md5",
+      "title": "python-weak-hash-md5",
+      "description": "Weak hashing algorithm (MD5) used; unsuitable for passwords/integrity.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 54,
+        "end_line": 54,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "WARNING"
+    },
+    {
+      "id": "ca54b0b77aaf529a",
+      "scanner": "semgrep",
+      "category": "sast",
+      "rule_id": "scanners.semgrep.python-flask-debug-true",
+      "title": "python-flask-debug-true",
+      "description": "Flask app run with debug=True exposes an interactive debugger.",
+      "severity": "medium",
+      "confidence": "high",
+      "location": {
+        "file": "tests/vulnerable/app/vuln_app.py",
+        "start_line": 59,
+        "end_line": 59,
+        "resource": null
+      },
+      "metadata": {
+        "cwe": [
+          "CWE-489: Active Debug Code"
+        ],
+        "owasp": [],
+        "references": []
+      },
+      "remediation": "Review the flagged code and apply the secure pattern.",
+      "raw_severity": "WARNING"
+    }
+  ]
+}
