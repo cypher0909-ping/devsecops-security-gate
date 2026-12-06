@@ -23,9 +23,20 @@ Python tests and Terraform format/validation checks must also pass before the
 policy job can complete. The policy blocks critical or high findings and applies
 the configured IaC severity floors in `policy-engine/policy.json`. A blocked or
 failed prerequisite prevents deployment. The OIDC-protected ECS deployment job
-is eligible only for a push to `main` after policy PASS; it was not run during
-this repository audit. AWS account, role trust, and live permissions must be
-verified by an authorized owner before deployment is enabled.
+is eligible only for a push to `main` after policy PASS.
+
+The latest main run for commit `fb84115` ([run 47686020462](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47686020462))
+was cancelled while starting the application container: image build, Python
+tests, project validation, and Terraform checks passed, but application health,
+security scans, policy evaluation, and deployment did not complete. The latest
+main commit therefore does not have a completed CI result. A previous complete
+run after switching from Debian slim to Alpine ([run 47681561021](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681561021))
+passed policy with 0 blockers and 7 warnings, but predates the current Gunicorn
+startup change. The earlier Debian-based image run ([run 47681253918](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681253918))
+was blocked by 86 Trivy OS-package findings (2 critical, 84 high); the Alpine
+run resolved those blocking findings without changing policy. AWS account,
+role trust, and live permissions must be verified by an authorized owner
+before deployment.
 
 ```mermaid
 flowchart LR
@@ -46,6 +57,10 @@ flowchart LR
 Workflow runs are serialized per pull request or branch without cancelling an
 active deployment. The application container runs Gunicorn as a non-root user
 and serves its health endpoint at `/health` on port 8080.
+The ECS service's Terraform default desired count is zero: this avoids running
+Fargate task charges, but leaves the service unavailable and prevents the
+deployment health check from finding a task until an authorized owner chooses
+to scale it. No scaling is performed by CI.
 
 ## Local demonstration
 

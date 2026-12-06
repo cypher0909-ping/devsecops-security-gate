@@ -587,12 +587,30 @@ class DeploymentWorkflow(unittest.TestCase):
         deploy = self.workflow[self.workflow.index("  deploy:"):]
         self.assertIn("scripts/wait_for_ecs_health.py", deploy)
         snapshots = iter((
-            [{"health": "UNKNOWN", "containers": [{
-                "name": "devsecops-app", "health": "UNKNOWN", "status": "RUNNING",
-            }]}],
-            [{"health": "HEALTHY", "containers": [{
-                "name": "devsecops-app", "health": "HEALTHY", "status": "RUNNING",
-            }]}],
+            [
+                {"health": "HEALTHY", "containers": [{
+                    "name": "devsecops-app",
+                    "health": "HEALTHY",
+                    "status": "RUNNING",
+                }]},
+                {"health": "UNKNOWN", "containers": [{
+                    "name": "devsecops-app",
+                    "health": "UNKNOWN",
+                    "status": "RUNNING",
+                }]},
+            ],
+            [
+                {"health": "HEALTHY", "containers": [{
+                    "name": "devsecops-app",
+                    "health": "HEALTHY",
+                    "status": "RUNNING",
+                }]},
+                {"health": "HEALTHY", "containers": [{
+                    "name": "devsecops-app",
+                    "health": "HEALTHY",
+                    "status": "RUNNING",
+                }]},
+            ],
         ))
         calls = []
         waits = []

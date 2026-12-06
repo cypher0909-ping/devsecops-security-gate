@@ -15,21 +15,26 @@ QUERY = "tasks[].{health:healthStatus,containers:containers[].{name:name,health:
 def has_healthy_container(tasks, container_name):
     if not isinstance(tasks, list):
         raise ValueError("ECS task health response must be a list")
+    if not tasks:
+        return False
+
     for task in tasks:
-        if not isinstance(task, dict) or task.get("health") != "HEALTHY":
-            continue
+        if not isinstance(task, dict):
+            raise ValueError("ECS task health entries must be objects")
+        if task.get("health") != "HEALTHY":
+            return False
         containers = task.get("containers", [])
         if not isinstance(containers, list):
             raise ValueError("ECS task containers must be a list")
-        if any(
+        if not any(
             isinstance(container, dict)
             and container.get("name") == container_name
             and container.get("health") == "HEALTHY"
             and container.get("status") == "RUNNING"
             for container in containers
         ):
-            return True
-    return False
+            return False
+    return True
 
 
 def wait_for_healthy(fetch_tasks, container_name, attempts=ATTEMPTS,

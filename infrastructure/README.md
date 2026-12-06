@@ -305,15 +305,20 @@ Terraform state files must be retained securely until infrastructure cleanup is 
 | CI/CD security gate integration | Implemented |
 | Code-only ECS deployment workflow | Implemented; not executed |
 | ECS container health check | Implemented for `/health` on port 8080 |
-| Local Docker health validation | Direct Flask `/health` verified; Docker daemon unavailable |
+| Local WSGI health validation | Gunicorn routes tested locally; Docker image build unavailable |
+| Latest main CI run | Cancelled during container startup; health, scanner, and policy jobs incomplete |
 | AWS deployment execution | Not performed; requires separate authorization |
 | Running application verification | Not verified in AWS |
 | End-to-end ECS deployment testing | Pending authorization |
 
 Terraform configuration has been evaluated through static infrastructure
 security scanning. This audit did not verify AWS resources, state, role trust,
-or effective permissions. End-to-end ECS deployment remains untested and
-requires explicit authorization.
+or effective permissions. A complete run after the Alpine base-image change
+passed policy with zero blockers and seven warnings, but predates the current
+Gunicorn startup change. The latest main run was cancelled before health
+verification, scanning, or policy evaluation, so current main has no completed
+CI result. End-to-end ECS deployment remains untested and requires explicit
+authorization.
 
 ### Deployment IAM permissions requiring owner review
 
@@ -326,6 +331,21 @@ IAM policy for that purpose. The workflow also uses its existing declared ECR
 push, ECS task-definition registration, ECS service update, and `iam:PassRole`
 permissions. The target role trust and effective permissions have not been
 verified against AWS.
+
+The OIDC trust policy is restricted to this repository's `main` ref and
+`sts.amazonaws.com`; `id-token: write` is limited to the deployment job. The
+workflow checks the assumed account before ECR/ECS calls. ECR image actions are
+scoped to the configured repository, and `iam:PassRole` is limited to the two
+ECS task roles with `iam:PassedToService = ecs-tasks.amazonaws.com`. ECS task
+definition registration and description currently use `Resource = "*"`, and
+should be reviewed for family-level scoping before enabling deployment.
+
+The workflow registers task-definition revisions directly with the ECS API,
+does not pass through Terraform's default tags, and does not update Terraform
+state. A later Terraform apply using the default `image_tag = "initial"` could
+restore that image reference. Reconcile CI-created revisions with Terraform
+state and tagging before future applies; this audit does not broaden IAM
+permissions.
 
 The Terraform default for `desired_count` is zero, and the deployment workflow
 does not change service capacity. Before an authorized main-branch deployment,
