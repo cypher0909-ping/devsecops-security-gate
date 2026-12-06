@@ -1,0 +1,9 @@
+{
+  "block_at": "high",
+  "severity_floors": {
+    "checkov": {
+      "CKV_AWS_20": "high",
+      "CKV_AWS_57": "high"
+    }
+  }
+}
