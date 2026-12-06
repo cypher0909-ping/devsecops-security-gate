@@ -227,9 +227,14 @@ These commands are provided for authorized infrastructure management. Existing r
 
 ## CI/CD Integration
 
-GitHub Actions uses OIDC to obtain temporary AWS credentials.
+The current GitHub Actions workflow runs Terraform formatting and validation
+without configuring an AWS backend or calling AWS. It runs `terraform fmt
+-check`, initializes with `-backend=false`, and runs `terraform validate`; it
+does not apply infrastructure changes.
 
-The deployment workflow requires:
+The separate deployment job is eligible only for a push to `main` after the
+application build and health check, Python tests, Terraform checks, scanner
+report validation, and policy PASS. OIDC permission is scoped to that job:
 
 ```yaml
 permissions:
@@ -237,7 +242,7 @@ permissions:
   contents: read
 ```
 
-The intended deployment process is:
+The configured deployment process is:
 
 1. Build the containerized application.
 2. Execute security scanners.
@@ -287,15 +292,15 @@ Terraform state files must be retained securely until infrastructure cleanup is 
 
 | Component | Status |
 |---|---|
-| Terraform infrastructure provisioning | Complete |
-| VPC and network configuration | Complete |
-| ECR repository | Complete |
-| ECS cluster and service | Provisioned |
-| IAM roles and policies | Configured |
-| GitHub Actions OIDC | Configured |
-| KMS encryption | Complete |
-| CloudWatch logging | Configured |
-| VPC flow logging | Configured |
+| Terraform infrastructure configuration | Present; CI validates without AWS |
+| VPC and network configuration | Defined in Terraform; live state unverified |
+| ECR repository | Defined in Terraform; live state unverified |
+| ECS cluster and service | Defined in Terraform; live state unverified |
+| IAM roles and policies | Defined in Terraform; effective permissions unverified |
+| GitHub Actions OIDC | Trust configuration defined; live role unverified |
+| KMS encryption | Defined in Terraform; live state unverified |
+| CloudWatch logging | Defined in Terraform; live state unverified |
+| VPC flow logging | Defined in Terraform; live state unverified |
 | Checkov security validation | Complete with one documented exception |
 | CI/CD security gate integration | Implemented |
 | Code-only ECS deployment workflow | Implemented; not executed |
@@ -305,7 +310,10 @@ Terraform state files must be retained securely until infrastructure cleanup is 
 | Running application verification | Not verified in AWS |
 | End-to-end ECS deployment testing | Pending authorization |
 
-The AWS infrastructure has been provisioned and evaluated through static infrastructure security scanning. End-to-end deployment testing remains necessary to validate integration with the CI/CD pipeline.
+Terraform configuration has been evaluated through static infrastructure
+security scanning. This audit did not verify AWS resources, state, role trust,
+or effective permissions. End-to-end ECS deployment remains untested and
+requires explicit authorization.
 
 ### Deployment IAM permissions requiring owner review
 
@@ -318,3 +326,9 @@ IAM policy for that purpose. The workflow also uses its existing declared ECR
 push, ECS task-definition registration, ECS service update, and `iam:PassRole`
 permissions. The target role trust and effective permissions have not been
 verified against AWS.
+
+The Terraform default for `desired_count` is zero, and the deployment workflow
+does not change service capacity. Before an authorized main-branch deployment,
+an owner must ensure the existing service has at least one desired task; with
+zero tasks, the post-deployment health check has nothing to verify. This audit
+does not alter that cost-sensitive setting.

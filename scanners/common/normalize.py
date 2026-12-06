@@ -35,6 +35,7 @@ GITHUB_RUN_ID) when present.
 """
 
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -137,10 +138,18 @@ def parse_semgrep(data):
         extra = r.get("extra", {}) or {}
         meta = extra.get("metadata", {}) or {}
         path = r.get("path", "unknown")
-        line = (r.get("start") or {}).get("line")
+        start = r.get("start") or {}
+        end = r.get("end") or {}
+        line = start.get("line")
         raw_sev = extra.get("severity", "INFO")
         findings.append({
-            "id": _finding_id("semgrep", r.get("check_id", ""), path, line),
+            "id": _finding_id(
+                "semgrep",
+                r.get("check_id", ""),
+                path,
+                line,
+                f"columns:{start.get('col')}:{end.get('col')}",
+            ),
             "scanner": "semgrep",
             "category": "sast",
             "rule_id": r.get("check_id", "unknown"),
@@ -196,6 +205,7 @@ def parse_gitleaks(data):
             },
             "metadata": {
                 "entropy": r.get("Entropy"),
+                "fingerprint": r.get("Fingerprint"),
                 "references": [],
             },
             "remediation": "Remove the secret, rotate the credential at its source, and load it from a secret manager / CI secret instead.",
@@ -303,7 +313,38 @@ def parse_checkov(data):
 # --------------------------------------------------------------------------- #
 # Aggregation
 # --------------------------------------------------------------------------- #
+def deduplicate_findings(findings):
+    """Collapse identical stable IDs without hiding conflicting evidence."""
+    unique = {}
+    occurrences = {}
+    for finding in findings:
+        finding_id = finding["id"]
+        if finding_id not in unique:
+            unique[finding_id] = copy.deepcopy(finding)
+            occurrences[finding_id] = 1
+            continue
+
+        existing = copy.deepcopy(unique[finding_id])
+        existing_metadata = existing.get("metadata")
+        if isinstance(existing_metadata, dict):
+            existing_metadata.pop("duplicate_count", None)
+        if existing != finding:
+            raise ValueError(
+                f"conflicting evidence for duplicate finding id {finding_id}"
+            )
+        occurrences[finding_id] += 1
+
+    for finding_id, count in occurrences.items():
+        if count > 1:
+            metadata = unique[finding_id].setdefault("metadata", {})
+            if not isinstance(metadata, dict):
+                raise ValueError(f"invalid metadata for finding id {finding_id}")
+            metadata["duplicate_count"] = count
+    return list(unique.values())
+
+
 def build_report(findings):
+    findings = deduplicate_findings(findings)
     by_sev = {s: 0 for s in SEVERITY_ORDER}
     by_scanner = {}
     for f in findings:
@@ -355,7 +396,11 @@ def main():
     findings += parse_trivy(trivy)
     findings += parse_checkov(checkov)
 
-    report = build_report(findings)
+    try:
+        report = build_report(findings)
+    except ValueError as exc:
+        print(f"[normalize] ERROR: {exc}", file=sys.stderr)
+        return 2
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(report, fh, indent=2)
 

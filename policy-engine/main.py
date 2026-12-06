@@ -61,6 +61,9 @@ def evaluate(report, policy):
     validate(policy, POLICY_SCHEMA, "policy")
     summary = report["summary"]
     findings = report["findings"]
+    finding_ids = [row["id"] for row in findings]
+    if len(finding_ids) != len(set(finding_ids)):
+        raise ValueError("scanner report contains duplicate finding ids")
     severity_counts = Counter(row["severity"] for row in findings)
     for severity in LEVELS:
         if summary["by_severity"].get(severity, 0) != severity_counts[severity]:

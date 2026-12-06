@@ -19,10 +19,13 @@ and a Docker health check.
 
 The main workflow builds the application, runs a container health check, invokes
 the reusable scanner workflow, and evaluates `reports/consolidated.json`.
-The policy blocks critical or high findings and blocks enforced IaC secrets
-according to `policy-engine/policy.json`. A blocked gate prevents downstream
-deployment jobs. The repository does not contain an authorized ECS deployment
-step and does not deploy or modify AWS resources.
+Python tests and Terraform format/validation checks must also pass before the
+policy job can complete. The policy blocks critical or high findings and applies
+the configured IaC severity floors in `policy-engine/policy.json`. A blocked or
+failed prerequisite prevents deployment. The OIDC-protected ECS deployment job
+is eligible only for a push to `main` after policy PASS; it was not run during
+this repository audit. AWS account, role trust, and live permissions must be
+verified by an authorized owner before deployment is enabled.
 
 ```mermaid
 flowchart LR
@@ -31,9 +34,18 @@ flowchart LR
     C --> D[Semgrep, Gitleaks, Trivy, Checkov]
     D --> E[Normalize and Validate Report]
     E --> F{Policy Gate}
-    F -->|PASS| G[Gate Report; no AWS change]
+    B --> U[Python Unit Tests]
+    B --> T[Terraform Format and Validate]
+    U --> F
+    T --> F
+    F -->|PASS on main push| G[OIDC-gated ECS deployment]
+    F -->|PASS on PR or feature branch| I[Gate Report]
     F -->|BLOCK| H[Stop before deployment]
 ```
+
+Workflow runs are serialized per pull request or branch without cancelling an
+active deployment. The application container runs Gunicorn as a non-root user
+and serves its health endpoint at `/health` on port 8080.
 
 ## Local demonstration
 
@@ -43,7 +55,11 @@ docker run --rm -d -p 8080:8080 --name devsecops-app devsecops-sample-app:local
 curl --fail http://localhost:8080/health
 docker rm -f devsecops-app
 
+python3 -m pip install -r policy-engine/requirements.txt -r app/src/requirements.txt
 python3 -m unittest discover -s tests/policy-tests -p 'test_*.py' -v
+
+# CI also runs a real Gitleaks synthetic-secret smoke test after installing it.
+python3 scripts/test_gitleaks_detection.py
 
 # Vulnerable fixture: scanner report then policy result (run after tools are installed)
 scanners/run_all.sh tests/vulnerable

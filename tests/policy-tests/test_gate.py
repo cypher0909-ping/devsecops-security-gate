@@ -1,18 +1,28 @@
 import hashlib
+import importlib.util
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLES = ROOT / "reports" / "samples"
 NORMALIZER = ROOT / "scanners" / "common" / "normalize.py"
+APP_SPEC = importlib.util.spec_from_file_location(
+    "devsecops_flask_app", ROOT / "app" / "src" / "app.py"
+)
+FLASK_MODULE = importlib.util.module_from_spec(APP_SPEC)
+APP_SPEC.loader.exec_module(FLASK_MODULE)
 sys.path.insert(0, str(ROOT / "scanners" / "common"))
 from normalize import build_report
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -109,6 +119,15 @@ class GateCLI(unittest.TestCase):
         for invalid in ({**report, "schema_version": "2.0"}, {**report, "findings": [{}]},
                         {**report, "findings": []}):
             self.assertEqual(self.run_gate(invalid, 2)["decision"], "ERROR")
+
+    def test_duplicate_finding_ids_are_rejected_by_policy(self):
+        report = sample("clean")
+        finding = report["findings"][0]
+        report["findings"] = [*report["findings"], finding]
+        report["summary"]["total"] += 1
+        report["summary"]["by_severity"][finding["severity"]] += 1
+        report["summary"]["by_scanner"][finding["scanner"]] += 1
+        self.assertEqual(self.run_gate(report, 2)["decision"], "ERROR")
 
     def test_ambiguous_duplicate_json_keys_are_rejected(self):
         report = json.dumps(sample("clean")).replace('"schema_version":', '"schema_version":"2.0","schema_version":')
@@ -216,6 +235,156 @@ class ScannerReports(unittest.TestCase):
         )
         self.assertEqual(schema_check.returncode, 0, schema_check.stderr)
 
+    def test_duplicate_findings_are_collapsed_and_counted(self):
+        finding = {
+            "RuleID": "aws-access-token",
+            "Description": "AWS Access Key",
+            "File": "synthetic.env",
+            "StartLine": 1,
+            "EndLine": 1,
+            "Fingerprint": "synthetic-fingerprint",
+        }
+        self.write_reports({
+            "semgrep": {"results": []},
+            "gitleaks": [finding, finding],
+            "trivy": {"Results": []},
+            "checkov": {"results": {"failed_checks": []}},
+        })
+        result = self.normalize()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(self.output.read_text(encoding="utf-8"))
+        self.assertEqual(report["summary"]["total"], 1)
+        self.assertEqual(report["findings"][0]["metadata"]["duplicate_count"], 2)
+        self.assertEqual(
+            report["findings"][0]["metadata"]["fingerprint"],
+            "synthetic-fingerprint",
+        )
+        schema_check = subprocess.run(
+            [sys.executable, str(ROOT / "scanners/common/validate_report.py"),
+             str(self.output)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(schema_check.returncode, 0, schema_check.stderr)
+
+    def test_findings_on_distinct_columns_keep_distinct_fingerprints(self):
+        result_row = {
+            "check_id": "python.test.rule",
+            "path": "app.py",
+            "start": {"line": 7, "col": 2},
+            "end": {"line": 7, "col": 8},
+            "extra": {"severity": "ERROR", "message": "Test finding"},
+        }
+        self.write_reports({
+            "semgrep": {"results": [
+                result_row,
+                {**result_row, "start": {"line": 7, "col": 12},
+                 "end": {"line": 7, "col": 18}},
+            ]},
+            "gitleaks": [],
+            "trivy": {"Results": []},
+            "checkov": {"results": {"failed_checks": []}},
+        })
+        result = self.normalize()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(self.output.read_text(encoding="utf-8"))
+        self.assertEqual(report["summary"]["total"], 2)
+        self.assertNotEqual(
+            report["findings"][0]["id"], report["findings"][1]["id"]
+        )
+
+    def test_conflicting_duplicate_ids_fail_closed(self):
+        base = {
+            "RuleID": "aws-access-token",
+            "Description": "AWS Access Key",
+            "File": "synthetic.env",
+            "StartLine": 1,
+            "EndLine": 1,
+            "Fingerprint": "same-fingerprint",
+        }
+        self.write_reports({
+            "semgrep": {"results": []},
+            "gitleaks": [base, {**base, "Description": "Different evidence"}],
+            "trivy": {"Results": []},
+            "checkov": {"results": {"failed_checks": []}},
+        })
+        result = self.normalize()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("conflicting evidence", result.stderr)
+        self.assertFalse(self.output.exists())
+
+    def test_report_validator_rejects_duplicate_ids_and_bad_summary(self):
+        finding = {
+            "RuleID": "aws-access-token",
+            "Description": "AWS Access Key",
+            "File": "synthetic.env",
+            "StartLine": 1,
+            "EndLine": 1,
+            "Fingerprint": "synthetic-fingerprint",
+        }
+        self.write_reports({
+            "semgrep": {"results": []},
+            "gitleaks": [finding],
+            "trivy": {"Results": []},
+            "checkov": {"results": {"failed_checks": []}},
+        })
+        self.assertEqual(self.normalize().returncode, 0)
+        report = json.loads(self.output.read_text(encoding="utf-8"))
+        row = report["findings"][0]
+        report["findings"].append(row)
+        report["summary"]["total"] += 1
+        report["summary"]["by_severity"][row["severity"]] += 1
+        report["summary"]["by_scanner"][row["scanner"]] += 1
+        self.output.write_text(json.dumps(report), encoding="utf-8")
+        command = [sys.executable, str(ROOT / "scanners/common/validate_report.py"),
+                   str(self.output)]
+        duplicate = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(duplicate.returncode, 1)
+        self.assertIn("finding ids must be unique", duplicate.stderr)
+
+        report["findings"].pop()
+        report["summary"]["total"] -= 1
+        report["summary"]["by_severity"][row["severity"]] -= 1
+        report["summary"]["by_scanner"][row["scanner"]] -= 1
+        report["summary"]["total"] += 1
+        self.output.write_text(json.dumps(report), encoding="utf-8")
+        inconsistent = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(inconsistent.returncode, 1)
+        self.assertIn("summary.total disagrees", inconsistent.stderr)
+
+    def test_uploaded_gitleaks_report_redacts_secret_material(self):
+        secret = "AKIA" + "IOSFODNN7EXAMPLE"
+        report_path = self.reports["gitleaks"]
+        report_path.write_text(json.dumps([{
+            "RuleID": "aws-access-token",
+            "File": "synthetic.env",
+            "Fingerprint": "safe-fingerprint",
+            "Match": f"AWS_ACCESS_KEY_ID={secret}",
+            "Secret": secret,
+        }]), encoding="utf-8")
+        redactor = ROOT / "scanners/common/redact_gitleaks_report.py"
+        result = subprocess.run(
+            [sys.executable, str(redactor), str(report_path)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        redacted = report_path.read_text(encoding="utf-8")
+        row = json.loads(redacted)[0]
+        self.assertNotIn("Match", row)
+        self.assertNotIn("Secret", row)
+        self.assertNotIn(secret, redacted)
+        self.assertEqual(row["Fingerprint"], "safe-fingerprint")
+
+    def test_redactor_rejects_malformed_report_without_replacing_it(self):
+        report_path = self.reports["gitleaks"]
+        report_path.write_text("{", encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scanners/common/redact_gitleaks_report.py"),
+             str(report_path)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(report_path.read_text(encoding="utf-8"), "{")
+
     def test_checkov_exit_codes_are_validated_against_report(self):
         validator = ROOT / "scanners/common/validate_checkov.py"
         report = self.reports["checkov"]
@@ -313,6 +482,8 @@ class ScannerWorkflow(unittest.TestCase):
             self.assertNotIn("|| true", content)
             self.assertNotIn("2>/dev/null", content)
         self.assertIn("gitleaks dir .", workflow)
+        self.assertIn("scripts/test_gitleaks_detection.py", workflow)
+        self.assertIn("redact_gitleaks_report.py", workflow)
         self.assertIn("download-artifact@v4", workflow)
         self.assertIn("verify_image_artifact.py", workflow)
         self.assertIn('trivy image "devsecops-sample-app:${GITHUB_SHA}"', workflow)
@@ -326,8 +497,18 @@ class ScannerWorkflow(unittest.TestCase):
         config = (ROOT / "scanners/gitleaks/.gitleaks.toml").read_text(
             encoding="utf-8"
         )
+        self.assertIn("[extend]", config)
+        self.assertIn("useDefault = true", config)
         self.assertIn("tests/vulnerable/secrets/config", config)
         self.assertIn("reports/samples/gitleaks", config)
+        self.assertLess(
+            workflow.index("name: Validate report schema"),
+            workflow.index("redact_gitleaks_report.py"),
+        )
+        self.assertLess(
+            workflow.index("redact_gitleaks_report.py"),
+            workflow.index("name: Upload security report"),
+        )
 
 
 class DeploymentWorkflow(unittest.TestCase):
@@ -427,6 +608,114 @@ class DeploymentWorkflow(unittest.TestCase):
         self.assertTrue(healthy)
         self.assertEqual(len(calls), 2)
         self.assertEqual(waits, [15])
+
+
+class WorkflowQuality(unittest.TestCase):
+    def setUp(self):
+        self.workflow = (ROOT / ".github/workflows/security-pipeline.yml").read_text(
+            encoding="utf-8"
+        )
+
+    def test_concurrency_serializes_runs_without_cancelling_deployments(self):
+        self.assertIn("concurrency:", self.workflow)
+        self.assertIn("github.event.pull_request.number || github.ref", self.workflow)
+        self.assertIn("cancel-in-progress: false", self.workflow)
+
+    def test_python_and_terraform_checks_gate_the_policy_job(self):
+        policy_gate = self.workflow[self.workflow.index("  policy-gate:"):]
+        self.assertIn("      - python-tests", policy_gate)
+        self.assertIn("      - terraform-validation", policy_gate)
+        self.assertIn("unittest discover -s tests/policy-tests", self.workflow)
+        self.assertIn("terraform fmt -check -recursive infrastructure", self.workflow)
+        self.assertIn("init -backend=false -input=false -lockfile=readonly", self.workflow)
+        self.assertIn("terraform -chdir=infrastructure validate -no-color", self.workflow)
+
+    def test_build_job_asserts_runtime_is_non_root(self):
+        dockerfile = (ROOT / "app/Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("USER app", dockerfile)
+        self.assertIn("adduser -S -G app app", dockerfile)
+        self.assertIn('CMD ["gunicorn", "--bind", "0.0.0.0:8080"', dockerfile)
+        self.assertIn("gunicorn==23.0.0", (ROOT / "app/src/requirements.txt").read_text())
+        self.assertIn("Require non-root image user", self.workflow)
+
+
+class FlaskApplication(unittest.TestCase):
+    def setUp(self):
+        self.client = FLASK_MODULE.app.test_client()
+
+    def test_production_wsgi_server_serves_existing_routes(self):
+        with socket.socket() as reservation:
+            reservation.bind(("127.0.0.1", 0))
+            port = reservation.getsockname()[1]
+
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "gunicorn",
+                "--bind",
+                f"127.0.0.1:{port}",
+                "--workers",
+                "1",
+                "--log-level",
+                "warning",
+                "app:app",
+            ],
+            cwd=ROOT / "app" / "src",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        try:
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    self.fail(f"Gunicorn exited early:\n{process.stdout.read()}")
+                try:
+                    with urlopen(
+                        f"http://127.0.0.1:{port}/health", timeout=0.25
+                    ) as response:
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual(
+                            json.load(response), {"status": "OK"}
+                        )
+                    break
+                except (URLError, TimeoutError):
+                    time.sleep(0.1)
+            else:
+                self.fail("Gunicorn did not become ready within 10 seconds")
+
+            with urlopen(f"http://127.0.0.1:{port}/", timeout=1) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(
+                    json.load(response),
+                    {
+                        "message": "DevSecOps Security Gate Running",
+                        "status": "healthy",
+                    },
+                )
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+            process.stdout.close()
+
+    def test_health_endpoint(self):
+        response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"status": "OK"})
+
+    def test_root_endpoint(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json(),
+            {"message": "DevSecOps Security Gate Running", "status": "healthy"},
+        )
 
 
 class GeminiAdvice(unittest.TestCase):

@@ -68,7 +68,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "Stable fingerprint (sha1, 16 hex chars) of scanner+rule+file+line. Lets the policy engine and AI-triage de-duplicate across runs."
+          "description": "Stable fingerprint (sha1, 16 hex chars) of scanner+rule+file+location. Lets the policy engine and AI-triage de-duplicate across runs."
         },
         "scanner": {
           "type": "string",
@@ -126,7 +126,9 @@
             "package": { "type": ["string", "null"] },
             "installed_version": { "type": ["string", "null"] },
             "fixed_version": { "type": ["string", "null"] },
-            "references": { "type": "array", "items": { "type": "string" } }
+            "references": { "type": "array", "items": { "type": "string" } },
+            "fingerprint": { "type": ["string", "null"] },
+            "duplicate_count": { "type": "integer", "minimum": 2 }
           }
         },
         "remediation": {

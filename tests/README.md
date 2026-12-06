@@ -31,8 +31,14 @@ critical/high findings here.
 ## How detection is demonstrated
 
 ```bash
-scanners/run_all.sh tests/vulnerable   # BLOCK: criticals + highs + secrets
-scanners/run_all.sh tests/clean        # PASS: no critical/high
+scanners/run_all.sh tests/vulnerable   # BLOCK: source/IaC findings
+scanners/run_all.sh tests/clean        # evaluates current app image and clean source/IaC
+python3 scripts/test_gitleaks_detection.py  # real scanner detection of a disposable synthetic key
 ```
 
-Pre-generated output for both is in `reports/samples/`.
+The vulnerable secret fixture is allowlisted during the full-repository scan,
+and `run_all.sh` scans the built application image rather than the vulnerable
+dependency fixture. The disposable-key smoke test proves the installed
+Gitleaks binary detects a secret without checking any credential into the
+repository. Pre-generated vulnerable and clean policy inputs are in
+`reports/samples/`.

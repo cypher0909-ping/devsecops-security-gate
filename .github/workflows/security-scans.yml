@@ -53,6 +53,9 @@ jobs:
             | tar -xz -C /usr/local/bin gitleaks
           semgrep --version && gitleaks version && trivy --version && checkov --version
 
+      - name: Verify Gitleaks detects a synthetic secret
+        run: python3 scripts/test_gitleaks_detection.py
+
       - name: Prepare reports dir
         run: mkdir -p reports/raw
 
@@ -116,6 +119,9 @@ jobs:
 
       - name: Validate report schema
         run: python3 scanners/common/validate_report.py reports/consolidated.json
+
+      - name: Redact credential values from uploaded Gitleaks evidence
+        run: python3 scanners/common/redact_gitleaks_report.py reports/raw/gitleaks.json
 
       - name: Upload security report
         uses: actions/upload-artifact@v4

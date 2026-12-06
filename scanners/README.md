@@ -89,6 +89,17 @@ contains failed checks. Normalization requires all four native JSON files,
 rejects malformed or unexpected structures, and accepts valid empty results
 (such as `[]` for Gitleaks or empty `results` arrays).
 
+The consolidated report uses stable finding fingerprints. Exact duplicate IDs
+are collapsed and their occurrence count is retained; conflicting records with
+the same ID fail normalization. CI archives the native scanner reports as
+evidence, but removes Gitleaks `Match` and `Secret` values first. The normalized
+Gitleaks record retains rule, file, line, and fingerprint without storing the
+credential itself.
+
+CI also runs `python3 scripts/test_gitleaks_detection.py`, which writes a
+disposable synthetic AWS key outside the repository and verifies the installed
+Gitleaks binary detects it. The fixture is deleted after the test.
+
 Then normalize and validate:
 
 ```bash
@@ -117,16 +128,19 @@ above are what the pipeline uses.
 
 | Demo test | Fixture | Scanner that fires | Result |
 |-----------|---------|--------------------|--------|
-| 1 — Clean deployment | `tests/clean/` | none critical/high | PASS |
-| 2 — Hardcoded AWS key | `tests/vulnerable/secrets/config.py` | Gitleaks (`aws-access-token`, critical) | BLOCK |
-| 3 — Remediated | swap vulnerable → clean fixture | — | PASS |
-| Extra — Vulnerable image/deps | `tests/vulnerable/deps/` | Trivy (critical CVEs) | BLOCK |
-| Extra — Terraform misconfig | `tests/vulnerable/terraform/main.tf` | Checkov (`CKV_AWS_20` public S3) | BLOCK |
+| 1 — Clean deployment | `tests/clean/` | fixture reports / policy tests | PASS |
+| 2 — Hardcoded AWS key | disposable synthetic key | Gitleaks real-binary smoke test | Detection verified |
+| 3 — Remediated | `tests/clean/` | clean scanner sample / policy tests | PASS |
+| Extra — Vulnerable dependencies | `tests/vulnerable/deps/` | pre-generated Trivy sample | BLOCK |
+| Extra — Terraform misconfig | `tests/vulnerable/terraform/main.tf` | Checkov fixture / policy sample | BLOCK |
 
 Pre-generated outputs for all of these are in
 [`reports/samples/`](../reports/samples/) — see
 [`docs/SCANNER-FINDINGS.md`](../docs/SCANNER-FINDINGS.md) for the full findings
-and severity breakdown.
+and severity breakdown. `run_all.sh` scans the full repository for secrets and
+the built application image with Trivy; its target argument only selects the
+Semgrep and Checkov directory. The vulnerable fixture secrets are allowlisted
+in the repository scan and should not be used to claim live Gitleaks findings.
 
 ## Note on the sample Trivy report
 

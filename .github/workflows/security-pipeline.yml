@@ -5,6 +5,10 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -33,6 +37,17 @@ jobs:
         run: docker --version
       - name: Build Docker Image
         run: docker build --tag "devsecops-sample-app:${GITHUB_SHA}" ./app
+      - name: Require non-root image user
+        run: |
+          image_user="$(docker image inspect --format '{{.Config.User}}' \
+            "devsecops-sample-app:${GITHUB_SHA}")"
+          case "$image_user" in
+            ""|0|root|0:0|root:root)
+              echo "Container must run as a non-root user."
+              exit 1
+              ;;
+          esac
+          echo "Container runs as $image_user."
       - name: Start Application Container
         run: |
           docker run -d \
@@ -96,6 +111,43 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  python-tests:
+    name: Python Unit Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python -m pip install -r policy-engine/requirements.txt -r app/src/requirements.txt
+      - name: Run unit tests
+        run: python -m unittest discover -s tests/policy-tests -p 'test_*.py' -v
+
+  terraform-validation:
+    name: Terraform Format and Validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.2
+          terraform_wrapper: false
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive infrastructure
+      - name: Initialize Terraform without backend
+        run: terraform -chdir=infrastructure init -backend=false -input=false -lockfile=readonly
+      - name: Validate Terraform
+        run: terraform -chdir=infrastructure validate -no-color
+
   security-scans:
     name: Security Scans
     needs: build-and-test
@@ -103,7 +155,10 @@ jobs:
 
   policy-gate:
     name: Policy Gate
-    needs: security-scans
+    needs:
+      - security-scans
+      - python-tests
+      - terraform-validation
     runs-on: ubuntu-latest
     permissions:
       contents: read

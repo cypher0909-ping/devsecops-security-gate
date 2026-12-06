@@ -52,7 +52,7 @@ resource "aws_ecs_task_definition" "app" {
 }
 
 resource "aws_ecs_service" "app" {
-#checkov:skip=CKV_AWS_333:Academic budget constraint. Public IP required for outbound connectivity. No inbound traffic permitted.
+  #checkov:skip=CKV_AWS_333:Academic budget constraint. Public IP required for outbound connectivity. No inbound traffic permitted.
   name            = "${var.project_name}-service"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.app.arn

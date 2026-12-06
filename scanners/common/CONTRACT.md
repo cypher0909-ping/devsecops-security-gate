@@ -32,6 +32,11 @@ this file.** It never parses Semgrep, Gitleaks, Trivy, or Checkov native output.
    severity-based or category-based policy, and to produce an explainable
    decision ("blocked because finding `<id>` — `<rule_id>` — in `<file>` is
    `critical`").
+4. Finding IDs are unique within a report. The normalizer collapses identical
+   duplicate records and records their count in `metadata.duplicate_count`;
+   conflicting evidence with the same ID is an error, not silently discarded.
+5. The report validator checks finding-ID uniqueness and verifies total,
+   per-severity, and per-scanner counts against `findings[]`.
 
 ## Normalized severity mapping (how each tool is mapped)
 

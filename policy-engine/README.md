@@ -1,6 +1,6 @@
 # Security policy gate and remediation
 
-The gate reads the scanner team's consolidated JSON for one build. It returns a process exit code for GitHub Actions and writes an explainable decision for developers. Run the command once per build. Flask can read the resulting JSON without installing the gate or calling Gemini.
+The gate reads the scanner team's consolidated JSON for one build. It returns a process exit code for GitHub Actions and writes an explainable decision for developers. Run the command once per build. The sample Flask app currently serves its root and health endpoints; it does not load or expose gate artifacts.
 
 ```mermaid
 flowchart TD
@@ -16,7 +16,7 @@ flowchart TD
     G --> K[Gate report]
     H --> K
     J --> K
-    K --> L[Actions artifact and Flask summary]
+    K --> L[Actions artifact]
 ```
 
 ## Run from the repository root
@@ -60,60 +60,22 @@ The decision is computed before the advisory module runs. Without `GEMINI_API_KE
 
 `triage.status` is `offline` when no request was needed, `gemini` when valid guidance was accepted, or `fallback` when the API, model selection or response failed. Each accepted suggestion contains urgency and a proposed fix for developer review. The default model is `gemini-3.5-flash-lite`. Set `GEMINI_MODEL` to change it. [Gemini model catalog](https://ai.google.dev/gemini-api/docs/models) · [Gemini REST API](https://ai.google.dev/api/generate-content)
 
-## GitHub Actions handoff for Aaditya
+## GitHub Actions integration
 
-Add the following jobs under `jobs` in the main workflow when wiring the pipeline. The existing reusable scanning workflow uploads the artifact `security-report`. Downloading it to `reports` restores `reports/consolidated.json`. Give the deploy job `needs: policy-gate` and use its normal success condition. The upload step runs after both PASS and BLOCK. Keep the gate step's exit code intact.
+The current workflow builds and health-checks the image once, exports it as a
+commit-tagged artifact, and scans that exact artifact. The scanner job validates
+all native reports, normalizes and schema-checks the consolidated report, then
+redacts `Match` and `Secret` fields from the archived Gitleaks JSON while
+retaining rule, location, and fingerprint evidence. Identical finding IDs are
+collapsed with an occurrence count; conflicting records sharing an ID fail
+normalization.
 
-```yaml
-  security-scans:
-    needs: build-and-test
-    uses: ./.github/workflows/security-scans.yml
+Python unit tests and Terraform `fmt`/`validate` run as required prerequisites
+of policy evaluation. Workflow concurrency is serialized by PR or branch and
+does not cancel active deployments. A separate OIDC-protected job can deploy
+only on a push to `main` after policy PASS. CI does not apply Terraform.
 
-  policy-gate:
-    runs-on: ubuntu-latest
-    needs: security-scans
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/download-artifact@v4
-        with:
-          name: security-report
-          path: reports
-      - run: python -m pip install -r policy-engine/requirements.txt
-      - name: Evaluate policy
-        env:
-          GEMINI_API_KEY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.GEMINI_API_KEY || '' }}
-        run: python policy-engine/main.py reports/consolidated.json
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && hashFiles('reports/gate.json') != '' }}
-        with:
-          name: policy-gate-report
-          path: reports/gate.json
-```
-
-**Scanner handoff to resolve before enabling deployment.** The supplied workflow suppresses scanner failures with `|| true`, and the normalizer accepts absent or unreadable raw files as empty inputs. Schema v1.0 carries no scanner-completion status. A PASS establishes that the supplied findings meet policy. We should make operational failures stop the scanner job, distinguish a tool's findings exit code from its execution errors, and check each raw report before normalization. The workflow references `scanners/gitleaks/.gitleaks.toml`. The supplied file is at `scanners/gitleaks/scanners/gitleaks/scanners/gitleaks/.gitleaks.toml`.
-
-## Flask handoff for Aaditya
-
-For a report view, supply the chosen run's artifact to the Flask process as a read-only file and set `GATE_REPORT_PATH` to its absolute path inside the container. A GitHub runner's filesystem is separate from the Flask container. Aaditya can register a summary route such as this on the existing Flask app. It returns counts and commit metadata without exposing file paths or remediation text.
-
-```python
-import json
-import os
-from pathlib import Path
-from flask import jsonify
-
-@app.get("/security-gate")
-def security_gate():
-    try:
-        report = json.loads(Path(os.environ["GATE_REPORT_PATH"]).read_text(encoding="utf-8"))
-        decision = report["decision"]
-        if report["report_version"] != "1.0" or decision not in ("PASS", "BLOCK"):
-            return jsonify(status="unavailable"), 503
-        return jsonify(decision=decision, counts=report["counts"],
-                       commit=report["pipeline"].get("commit"))
-    except (OSError, ValueError, KeyError, TypeError):
-        return jsonify(status="unavailable"), 503
-```
+The output is a CI artifact, not an endpoint in the sample Flask app. No AWS
+deployment is performed by local tests; an authorized owner must verify the
+configured account, OIDC trust, and effective IAM permissions before a main
+push is allowed to deploy.
