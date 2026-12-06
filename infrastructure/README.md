@@ -306,7 +306,8 @@ Terraform state files must be retained securely until infrastructure cleanup is 
 | Code-only ECS deployment workflow | Implemented; not executed |
 | ECS container health check | Implemented for `/health` on port 8080 |
 | Local WSGI health validation | Gunicorn routes tested locally; Docker image build unavailable |
-| Latest main CI run | Cancelled during container startup; health, scanner, and policy jobs incomplete |
+| Main workflow deployment opt-in | Disabled unless `ENABLE_ECS_DEPLOY` equals the exact string `true` |
+| Latest main run 47687566875 | Explicitly cancelled by owner to prevent deployment; not a completed CI result |
 | AWS deployment execution | Not performed; requires separate authorization |
 | Running application verification | Not verified in AWS |
 | End-to-end ECS deployment testing | Pending authorization |
@@ -315,10 +316,14 @@ Terraform configuration has been evaluated through static infrastructure
 security scanning. This audit did not verify AWS resources, state, role trust,
 or effective permissions. A complete run after the Alpine base-image change
 passed policy with zero blockers and seven warnings, but predates the current
-Gunicorn startup change. The latest main run was cancelled before health
-verification, scanning, or policy evaluation, so current main has no completed
-CI result. End-to-end ECS deployment remains untested and requires explicit
-authorization.
+Gunicorn startup change. Run 47687566875 was explicitly cancelled by the
+repository owner to prevent deployment, so it is not a completed CI result.
+End-to-end ECS deployment remains untested and requires explicit authorization.
+
+The workflow does not deploy unless the repository variable
+`ENABLE_ECS_DEPLOY` is set to the exact string `true`. The variable is currently
+unset; setting it requires explicit AWS authorization after reviewing the
+deployment role permissions and ensuring the service has running capacity.
 
 ### Deployment IAM permissions requiring owner review
 

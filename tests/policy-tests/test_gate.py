@@ -524,6 +524,7 @@ class DeploymentWorkflow(unittest.TestCase):
         ]
         self.assertIn("github.event_name == 'push'", deploy)
         self.assertIn("github.ref == 'refs/heads/main'", deploy)
+        self.assertIn("vars.ENABLE_ECS_DEPLOY == 'true'", deploy)
         self.assertIn("needs: policy-gate", deploy)
         self.assertIn("if report.get(\"decision\") != \"PASS\"", deploy)
         self.assertIn("id-token: write", deploy)
@@ -531,6 +532,32 @@ class DeploymentWorkflow(unittest.TestCase):
         self.assertIn("docker save", build_and_test)
         self.assertIn("archive_sha256", build_and_test)
         self.assertIn("name: scanned-app-image", build_and_test)
+
+    def test_policy_failure_preserves_reports_and_skips_deploy(self):
+        policy_gate = self.workflow[
+            self.workflow.index("  policy-gate:"):self.workflow.index("  deploy:")
+        ]
+        deploy = self.workflow[self.workflow.index("  deploy:"):]
+        scanner = (ROOT / ".github/workflows/security-scans.yml").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn('exit "$status"', policy_gate)
+        self.assertIn("if: always()", policy_gate)
+        self.assertIn("name: gate-report", policy_gate)
+        self.assertIn("name: security-report", scanner)
+        self.assertIn("      - security-scans", policy_gate)
+        self.assertIn("needs: policy-gate", deploy)
+        deploy_condition = next(
+            line.strip() for line in deploy.splitlines()
+            if line.strip().startswith("if:")
+        )
+        self.assertEqual(
+            deploy_condition,
+            "if: github.event_name == 'push' && github.ref == 'refs/heads/main' "
+            "&& vars.ENABLE_ECS_DEPLOY == 'true'",
+        )
+        self.assertNotIn("always()", deploy_condition)
 
     def test_deploy_reuses_existing_ecs_and_health_configuration(self):
         deploy = self.workflow[self.workflow.index("  deploy:"):]

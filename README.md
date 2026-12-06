@@ -23,20 +23,25 @@ Python tests and Terraform format/validation checks must also pass before the
 policy job can complete. The policy blocks critical or high findings and applies
 the configured IaC severity floors in `policy-engine/policy.json`. A blocked or
 failed prerequisite prevents deployment. The OIDC-protected ECS deployment job
-is eligible only for a push to `main` after policy PASS.
+is eligible only for a push to `main` after policy PASS and the explicit
+`ENABLE_ECS_DEPLOY=true` opt-in.
 
-The latest main run for commit `fb84115` ([run 47686020462](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47686020462))
-was cancelled while starting the application container: image build, Python
-tests, project validation, and Terraform checks passed, but application health,
-security scans, policy evaluation, and deployment did not complete. The latest
-main commit therefore does not have a completed CI result. A previous complete
-run after switching from Debian slim to Alpine ([run 47681561021](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681561021))
+ECS deployment is disabled unless the repository variable
+`ENABLE_ECS_DEPLOY` is explicitly set to the exact string `true`. It is unset
+by default; enabling it requires separate AWS authorization and review of the
+role permissions and ECS service capacity.
+
+Main run [47687566875](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47687566875)
+for commit `a61fccce` was explicitly cancelled by the repository owner to
+prevent deployment. This was not an automatic concurrency cancellation or a
+Docker startup failure; the run did not complete CI. A previous complete run
+after switching from Debian slim to Alpine ([run 47681561021](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681561021))
 passed policy with 0 blockers and 7 warnings, but predates the current Gunicorn
 startup change. The earlier Debian-based image run ([run 47681253918](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681253918))
 was blocked by 86 Trivy OS-package findings (2 critical, 84 high); the Alpine
 run resolved those blocking findings without changing policy. AWS account,
 role trust, and live permissions must be verified by an authorized owner
-before deployment.
+before enabling deployment.
 
 ```mermaid
 flowchart LR
@@ -49,7 +54,7 @@ flowchart LR
     B --> T[Terraform Format and Validate]
     U --> F
     T --> F
-    F -->|PASS on main push| G[OIDC-gated ECS deployment]
+    F -->|PASS on opted-in main push| G[OIDC-gated ECS deployment]
     F -->|PASS on PR or feature branch| I[Gate Report]
     F -->|BLOCK| H[Stop before deployment]
 ```

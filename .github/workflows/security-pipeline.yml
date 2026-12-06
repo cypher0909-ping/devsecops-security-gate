@@ -197,7 +197,7 @@ jobs:
   deploy:
     name: Deploy to ECS
     needs: policy-gate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_ECS_DEPLOY == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
