@@ -1,0 +1,29 @@
+# Gitleaks configuration for DevSecOps scanner fixtures.
+title = "DevSecOps Security Gate"
+
+[[rules]]
+id = "aws-access-token"
+description = "AWS Access Key ID"
+regex = '''(?:AKIA|ASIA)[A-Z0-9]{16}'''
+
+[[rules]]
+id = "generic-api-key"
+description = "Generic API or secret key"
+regex = '''(?i)(?:aws_secret|api[_-]?key|secret[_-]?key)\s*[:=]\s*[A-Za-z0-9/+=]{16,}'''
+
+[[rules]]
+id = "generic-db-connection-string"
+description = "Database connection string containing credentials"
+regex = '''(?i)(?:postgres(?:ql)?|mysql|mongodb)://[^:\s]+:[^@\s]+@'''
+
+[[rules]]
+id = "slack-bot-token"
+description = "Slack bot token"
+regex = '''xoxb-[A-Za-z0-9-]{20,}'''
+
+[allowlist]
+description = "Documented, intentionally fake credentials used only by the vulnerable demo fixture and its sample report."
+paths = [
+  '''^tests/vulnerable/secrets/config\.py$''',
+  '''^reports/samples/gitleaks\.native\.json$''',
+]

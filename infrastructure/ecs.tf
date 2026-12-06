@@ -1,4 +1,3 @@
-
 resource "aws_ecs_cluster" "main" {
   name = "${var.project_name}-cluster"
 
@@ -31,6 +30,14 @@ resource "aws_ecs_task_definition" "app" {
           protocol      = "tcp"
         }
       ]
+
+      healthCheck = {
+        command     = ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)\""]
+        interval    = 30
+        timeout     = 5
+        retries     = 3
+        startPeriod = 10
+      }
 
       logConfiguration = {
         logDriver = "awslogs"

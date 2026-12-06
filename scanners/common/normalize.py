@@ -27,9 +27,10 @@ USAGE
         --checkov  reports/raw/checkov.json \
         --out      reports/consolidated.json
 
-Every --<scanner> flag is optional; missing or empty files are skipped so the
-same command works even if one scanner produced nothing. Pipeline metadata is
-read from the environment (GITHUB_REPOSITORY, GITHUB_SHA, GITHUB_REF_NAME,
+All four --<scanner> reports are required. A valid scanner report with no
+findings is accepted; a missing, malformed, or unexpected native report fails
+normalization rather than silently reducing coverage. Pipeline metadata is read
+from the environment (GITHUB_REPOSITORY, GITHUB_SHA, GITHUB_REF_NAME,
 GITHUB_RUN_ID) when present.
 """
 
@@ -65,18 +66,63 @@ def _as_list(value):
     return [str(value)]
 
 
-def _load(path):
-    if not path or not os.path.exists(path):
-        return None
+def _load(path, scanner):
     try:
-        with open(path, "r", encoding="utf-8") as fh:
+        with open(path, "r", encoding="utf-8-sig") as fh:
             text = fh.read().strip()
         if not text:
-            return None
-        return json.loads(text)
-    except (json.JSONDecodeError, OSError) as exc:
-        print(f"[normalize] WARNING: could not read {path}: {exc}", file=sys.stderr)
-        return None
+            raise ValueError("report is empty")
+        data = json.loads(text)
+    except (json.JSONDecodeError, OSError, ValueError) as exc:
+        raise ValueError(f"{scanner} report {path}: {exc}") from exc
+
+    validate_native_report(scanner, data, path)
+    return data
+
+
+def validate_native_report(scanner, data, path):
+    """Reject missing scanner output or invalid native structures."""
+    valid = False
+    if scanner == "semgrep":
+        valid = (
+            isinstance(data, dict)
+            and isinstance(data.get("results"), list)
+            and isinstance(data.get("errors", []), list)
+            and not data.get("errors", [])
+        )
+    elif scanner == "gitleaks":
+        valid = isinstance(data, list) and all(isinstance(row, dict) for row in data)
+    elif scanner == "trivy":
+        valid = (
+            isinstance(data, dict)
+            and (data.get("Results") is None or isinstance(data.get("Results"), list))
+            and all(
+                isinstance(result, dict)
+                and (
+                    result.get("Vulnerabilities") is None
+                    or isinstance(result.get("Vulnerabilities"), list)
+                )
+                for result in (data.get("Results") or [])
+            )
+        )
+    elif scanner == "checkov":
+        blocks = data if isinstance(data, list) else [data]
+        valid = bool(blocks) and all(
+            isinstance(block, dict)
+            and isinstance(block.get("results"), dict)
+            and isinstance(block["results"].get("failed_checks"), list)
+            and (
+                block.get("summary") is None
+                or (
+                    isinstance(block.get("summary"), dict)
+                    and isinstance(block["summary"].get("parsing_errors", 0), int)
+                    and block["summary"].get("parsing_errors", 0) == 0
+                )
+            )
+            for block in blocks
+        )
+    if not valid:
+        raise ValueError(f"{scanner} report {path} has an invalid native format")
 
 
 # --------------------------------------------------------------------------- #
@@ -287,18 +333,27 @@ def build_report(findings):
 
 def main():
     ap = argparse.ArgumentParser(description="Normalize scanner outputs into the common findings schema.")
-    ap.add_argument("--semgrep")
-    ap.add_argument("--gitleaks")
-    ap.add_argument("--trivy")
-    ap.add_argument("--checkov")
+    ap.add_argument("--semgrep", required=True)
+    ap.add_argument("--gitleaks", required=True)
+    ap.add_argument("--trivy", required=True)
+    ap.add_argument("--checkov", required=True)
     ap.add_argument("--out", default="consolidated.json")
     args = ap.parse_args()
 
+    try:
+        semgrep = _load(args.semgrep, "semgrep")
+        gitleaks = _load(args.gitleaks, "gitleaks")
+        trivy = _load(args.trivy, "trivy")
+        checkov = _load(args.checkov, "checkov")
+    except ValueError as exc:
+        print(f"[normalize] ERROR: {exc}", file=sys.stderr)
+        return 2
+
     findings = []
-    findings += parse_semgrep(_load(args.semgrep))
-    findings += parse_gitleaks(_load(args.gitleaks))
-    findings += parse_trivy(_load(args.trivy))
-    findings += parse_checkov(_load(args.checkov))
+    findings += parse_semgrep(semgrep)
+    findings += parse_gitleaks(gitleaks)
+    findings += parse_trivy(trivy)
+    findings += parse_checkov(checkov)
 
     report = build_report(findings)
     with open(args.out, "w", encoding="utf-8") as fh:
@@ -311,4 +366,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

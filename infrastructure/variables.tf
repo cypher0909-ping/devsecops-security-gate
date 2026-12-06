@@ -1,4 +1,3 @@
-
 variable "aws_region" {
   description = "AWS deployment region"
   type        = string
@@ -20,7 +19,7 @@ variable "container_name" {
 variable "container_port" {
   description = "Application container port"
   type        = number
-  default     = 5000
+  default     = 8080
 }
 
 variable "image_tag" {
