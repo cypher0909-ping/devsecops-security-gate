@@ -66,7 +66,7 @@ flowchart TD
 | ECS Service | devsecops-service |
 | ECS Task Definition Family | devsecops-task |
 | Container Name | devsecops-app |
-| Container Port | 5000 |
+| Container Port | 8080 |
 | Task CPU | 256 CPU units |
 | Task Memory | 512 MiB |
 | Launch Type | Fargate |
@@ -297,8 +297,24 @@ Terraform state files must be retained securely until infrastructure cleanup is 
 | CloudWatch logging | Configured |
 | VPC flow logging | Configured |
 | Checkov security validation | Complete with one documented exception |
-| CI/CD deployment integration | Pending validation |
-| Running application verification | Pending |
-| End-to-end security gate testing | Pending |
+| CI/CD security gate integration | Implemented |
+| Code-only ECS deployment workflow | Implemented; not executed |
+| ECS container health check | Implemented for `/health` on port 8080 |
+| Local Docker health validation | Direct Flask `/health` verified; Docker daemon unavailable |
+| AWS deployment execution | Not performed; requires separate authorization |
+| Running application verification | Not verified in AWS |
+| End-to-end ECS deployment testing | Pending authorization |
 
 The AWS infrastructure has been provisioned and evaluated through static infrastructure security scanning. End-to-end deployment testing remains necessary to validate integration with the CI/CD pipeline.
+
+### Deployment IAM permissions requiring owner review
+
+The deployment health-verification step calls `ecs:ListTasks` and
+`ecs:DescribeTasks`. These actions are not present in the current
+`infrastructure/github_permissions.tf` policy. An authorized IAM owner must
+review and grant the required actions to the deployment role in account
+`653240455492` before enabling deployment; this repository does not change the
+IAM policy for that purpose. The workflow also uses its existing declared ECR
+push, ECS task-definition registration, ECS service update, and `iam:PassRole`
+permissions. The target role trust and effective permissions have not been
+verified against AWS.

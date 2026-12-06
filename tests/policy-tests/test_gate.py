@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -11,8 +12,11 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLES = ROOT / "reports" / "samples"
+NORMALIZER = ROOT / "scanners" / "common" / "normalize.py"
 sys.path.insert(0, str(ROOT / "scanners" / "common"))
 from normalize import build_report
+sys.path.insert(0, str(ROOT / "scripts"))
+from wait_for_ecs_health import wait_for_healthy
 
 
 def sample(name):
@@ -125,6 +129,304 @@ class GateCLI(unittest.TestCase):
         result = self.invoke()
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(json.loads(self.output.read_text())["counts"]["block"], 18)
+
+
+class ScannerReports(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.reports = {
+            "semgrep": self.folder / "semgrep.json",
+            "gitleaks": self.folder / "gitleaks.json",
+            "trivy": self.folder / "trivy.json",
+            "checkov": self.folder / "checkov.json",
+        }
+        self.output = self.folder / "consolidated.json"
+        self.write_reports()
+
+    def write_reports(self, values=None):
+        values = values or {
+            "semgrep": {"results": []},
+            "gitleaks": [],
+            "trivy": {"Results": []},
+            "checkov": {"results": {"failed_checks": []}},
+        }
+        for name, path in self.reports.items():
+            path.write_text(json.dumps(values[name]), encoding="utf-8")
+
+    def normalize(self, omit=()):
+        args = [sys.executable, str(NORMALIZER)]
+        for name, path in self.reports.items():
+            if name not in omit:
+                args.extend([f"--{name}", str(path)])
+        args.extend(["--out", str(self.output)])
+        return subprocess.run(args, capture_output=True, text=True)
+
+    def test_valid_empty_native_reports_are_accepted(self):
+        result = self.normalize()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(self.output.read_text(encoding="utf-8"))
+        self.assertEqual(report["findings"], [])
+        self.assertEqual(report["summary"]["total"], 0)
+
+    def test_missing_native_report_is_rejected(self):
+        self.reports["trivy"].unlink()
+        result = self.normalize()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("trivy report", result.stderr)
+        self.assertFalse(self.output.exists())
+
+    def test_missing_report_argument_is_rejected(self):
+        result = self.normalize(omit=("gitleaks",))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--gitleaks", result.stderr)
+
+    def test_malformed_and_wrong_shape_reports_are_rejected(self):
+        for content in ("{", json.dumps({"results": {}})):
+            with self.subTest(content=content):
+                self.reports["semgrep"].write_text(content, encoding="utf-8")
+                result = self.normalize()
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("semgrep report", result.stderr)
+
+    def test_synthetic_gitleaks_finding_is_preserved(self):
+        finding = {
+            "RuleID": "aws-access-token",
+            "Description": "AWS Access Key",
+            "File": "tests/vulnerable/secrets/config.py",
+            "StartLine": 4,
+            "EndLine": 4,
+            "Fingerprint": "synthetic-fingerprint",
+        }
+        self.write_reports({"semgrep": {"results": []}, "gitleaks": [finding],
+                            "trivy": {"Results": []},
+                            "checkov": {"results": {"failed_checks": []}}})
+        result = self.normalize()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(self.output.read_text(encoding="utf-8"))
+        self.assertEqual(report["summary"]["total"], 1)
+        self.assertEqual(report["findings"][0]["scanner"], "gitleaks")
+        self.assertEqual(report["findings"][0]["severity"], "critical")
+        self.assertEqual(report["findings"][0]["location"]["file"], finding["File"])
+        schema_check = subprocess.run(
+            [sys.executable, str(ROOT / "scanners/common/validate_report.py"),
+             str(self.output)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(schema_check.returncode, 0, schema_check.stderr)
+
+    def test_checkov_exit_codes_are_validated_against_report(self):
+        validator = ROOT / "scanners/common/validate_checkov.py"
+        report = self.reports["checkov"]
+        report.write_text(json.dumps({"results": {"failed_checks": []}}), encoding="utf-8")
+        clean = subprocess.run(
+            [sys.executable, str(validator), "0", str(report)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(clean.returncode, 0, clean.stderr)
+        finding = {"check_id": "CKV_TEST_1"}
+        report.write_text(json.dumps({"results": {"failed_checks": [finding]}}),
+                          encoding="utf-8")
+        findings_exit = subprocess.run(
+            [sys.executable, str(validator), "1", str(report)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(findings_exit.returncode, 0, findings_exit.stderr)
+        report.write_text(json.dumps({"results": {"failed_checks": []}}), encoding="utf-8")
+        unexplained_exit = subprocess.run(
+            [sys.executable, str(validator), "1", str(report)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(unexplained_exit.returncode, 2)
+        execution_error = subprocess.run(
+            [sys.executable, str(validator), "2", str(report)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(execution_error.returncode, 2)
+        report.write_text(json.dumps({
+            "results": {"failed_checks": []},
+            "summary": {"parsing_errors": 1},
+        }), encoding="utf-8")
+        parsing_error = subprocess.run(
+            [sys.executable, str(validator), "0", str(report)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(parsing_error.returncode, 2)
+
+    def test_checkov_missing_or_malformed_report_fails(self):
+        validator = ROOT / "scanners/common/validate_checkov.py"
+        missing = subprocess.run(
+            [sys.executable, str(validator), "0", str(self.folder / "missing.json")],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(missing.returncode, 2)
+        self.reports["checkov"].write_text("{", encoding="utf-8")
+        malformed = subprocess.run(
+            [sys.executable, str(validator), "0", str(self.reports["checkov"])],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(malformed.returncode, 2)
+
+    def test_image_artifact_digest_and_commit_tag_are_verified(self):
+        helper = ROOT / "scanners/common/verify_image_artifact.py"
+        image_dir = self.folder / "image"
+        image_dir.mkdir()
+        archive = image_dir / "devsecops-app.tar"
+        archive.write_bytes(b"synthetic docker archive")
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        metadata = image_dir / "image-metadata.json"
+        metadata.write_text(json.dumps({
+            "image_tag": "commit-sha",
+            "image_id": "sha256:" + "a" * 64,
+            "archive_sha256": digest,
+        }), encoding="utf-8")
+
+        valid = subprocess.run(
+            [sys.executable, str(helper), "commit-sha", str(image_dir)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(valid.returncode, 0, valid.stderr)
+        wrong_commit = subprocess.run(
+            [sys.executable, str(helper), "other-sha", str(image_dir)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(wrong_commit.returncode, 2)
+        archive.write_bytes(b"changed image archive")
+        changed_digest = subprocess.run(
+            [sys.executable, str(helper), "commit-sha", str(image_dir)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(changed_digest.returncode, 2)
+
+
+class ScannerWorkflow(unittest.TestCase):
+    def test_scanner_execution_errors_are_not_masked_and_coverage_is_correct(self):
+        workflow = (ROOT / ".github/workflows/security-scans.yml").read_text(
+            encoding="utf-8"
+        )
+        pipeline = (ROOT / ".github/workflows/security-pipeline.yml").read_text(
+            encoding="utf-8"
+        )
+        local_runner = (ROOT / "scanners/run_all.sh").read_text(encoding="utf-8")
+        for content in (workflow, local_runner):
+            self.assertNotIn("|| true", content)
+            self.assertNotIn("2>/dev/null", content)
+        self.assertIn("gitleaks dir .", workflow)
+        self.assertIn("download-artifact@v4", workflow)
+        self.assertIn("verify_image_artifact.py", workflow)
+        self.assertIn('trivy image "devsecops-sample-app:${GITHUB_SHA}"', workflow)
+        self.assertIn('docker image inspect --format', workflow)
+        self.assertNotIn("docker build", workflow)
+        self.assertEqual(pipeline.count("docker build"), 1)
+        self.assertIn("validate_checkov.py", workflow)
+        self.assertIn("gitleaks dir .", local_runner)
+        self.assertIn("docker build --tag devsecops-sample-app:scan ./app", local_runner)
+        self.assertIn("trivy image devsecops-sample-app:scan", local_runner)
+        config = (ROOT / "scanners/gitleaks/.gitleaks.toml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("tests/vulnerable/secrets/config", config)
+        self.assertIn("reports/samples/gitleaks", config)
+
+
+class DeploymentWorkflow(unittest.TestCase):
+    def setUp(self):
+        self.workflow = (ROOT / ".github/workflows/security-pipeline.yml").read_text(
+            encoding="utf-8"
+        )
+
+    def test_deploy_is_authorized_main_only_and_policy_gated(self):
+        deploy = self.workflow[self.workflow.index("  deploy:"):]
+        build_and_test = self.workflow[
+            self.workflow.index("  build-and-test:"):self.workflow.index("  security-scans:")
+        ]
+        self.assertIn("github.event_name == 'push'", deploy)
+        self.assertIn("github.ref == 'refs/heads/main'", deploy)
+        self.assertIn("needs: policy-gate", deploy)
+        self.assertIn("if report.get(\"decision\") != \"PASS\"", deploy)
+        self.assertIn("id-token: write", deploy)
+        self.assertIn('devsecops-sample-app:${GITHUB_SHA}', build_and_test)
+        self.assertIn("docker save", build_and_test)
+        self.assertIn("archive_sha256", build_and_test)
+        self.assertIn("name: scanned-app-image", build_and_test)
+
+    def test_deploy_reuses_existing_ecs_and_health_configuration(self):
+        deploy = self.workflow[self.workflow.index("  deploy:"):]
+        for expected in (
+            "devsecops-app",
+            "devsecops-cluster",
+            "devsecops-service",
+            "devsecops-task",
+            "ECS_CONTAINER_PORT: \"8080\"",
+            "docker push",
+            "register-task-definition",
+            "wait services-stable",
+            "container health",
+            "127.0.0.1:8080/health",
+            "download-artifact@v4",
+            "verify_image_artifact.py",
+            "docker load",
+            "docker tag",
+        ):
+            self.assertIn(expected, deploy + (ROOT / "app/Dockerfile").read_text(
+                encoding="utf-8"
+            ) + (ROOT / "infrastructure/ecs.tf").read_text(encoding="utf-8"))
+        self.assertNotIn("docker build", deploy)
+
+    def test_deploy_uses_expected_role_and_checks_account_before_ecr_or_ecs(self):
+        deploy = self.workflow[self.workflow.index("  deploy:"):]
+        self.assertIn(
+            "arn:aws:iam::653240455492:role/github-actions-deploy-role", deploy
+        )
+        self.assertIn('account_id" != "653240455492"', deploy)
+        sts_position = deploy.index("aws sts get-caller-identity")
+        for aws_action in ("aws ecr get-login-password", "aws ecs describe-task-definition",
+                           "aws ecs register-task-definition", "aws ecs update-service"):
+            self.assertLess(sts_position, deploy.index(aws_action))
+
+    def test_oidc_permission_is_not_granted_to_non_deploy_jobs(self):
+        before_deploy = self.workflow[:self.workflow.index("  deploy:")]
+        self.assertNotIn("id-token: write", before_deploy)
+
+    def test_ecs_health_permissions_are_documented_for_owner(self):
+        policy = (ROOT / "infrastructure/github_permissions.tf").read_text(
+            encoding="utf-8"
+        )
+        documentation = (ROOT / "infrastructure/README.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn('"ecs:ListTasks"', policy)
+        self.assertNotIn('"ecs:DescribeTasks"', policy)
+        self.assertIn("`ecs:ListTasks`", documentation)
+        self.assertIn("`ecs:DescribeTasks`", documentation)
+        self.assertIn("authorized IAM owner", documentation)
+
+    def test_ecs_health_retry_waits_then_succeeds(self):
+        deploy = self.workflow[self.workflow.index("  deploy:"):]
+        self.assertIn("scripts/wait_for_ecs_health.py", deploy)
+        snapshots = iter((
+            [{"health": "UNKNOWN", "containers": [{
+                "name": "devsecops-app", "health": "UNKNOWN", "status": "RUNNING",
+            }]}],
+            [{"health": "HEALTHY", "containers": [{
+                "name": "devsecops-app", "health": "HEALTHY", "status": "RUNNING",
+            }]}],
+        ))
+        calls = []
+        waits = []
+
+        def fetch_tasks():
+            calls.append(True)
+            return next(snapshots)
+
+        healthy = wait_for_healthy(
+            fetch_tasks, "devsecops-app", attempts=3, interval_seconds=15,
+            sleep=waits.append,
+        )
+        self.assertTrue(healthy)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(waits, [15])
 
 
 class GeminiAdvice(unittest.TestCase):

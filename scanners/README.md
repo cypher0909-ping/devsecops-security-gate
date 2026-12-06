@@ -10,13 +10,18 @@ Gate and normalizes their output into a single report the policy engine reads.
 | Scanner  | Catches | Scans | Native format |
 |----------|---------|-------|---------------|
 | **Semgrep**  | Insecure code patterns (SAST) — command injection, eval, unsafe deserialization, weak crypto, Flask debug | `app/` source, any Python | `{"results":[...]}` |
-| **Gitleaks** | Hardcoded secrets — AWS keys, tokens, passwords, DB strings | whole repo (files, optionally git history) | JSON array |
-| **Trivy**    | Known CVEs in dependencies and container images | `requirements.txt`, Docker images | `{"Results":[{"Vulnerabilities":[...]}]}` |
+| **Gitleaks** | Hardcoded secrets — AWS keys, tokens, passwords, DB strings | repository working tree; documented fake demo secrets are allowlisted | JSON array |
+| **Trivy**    | Known CVEs in dependencies and container images | built application image | `{"Results":[{"Vulnerabilities":[...]}]}` |
 | **Checkov**  | Infrastructure misconfigurations (IaC) — public S3, open security groups, unencrypted volumes | `*.tf` Terraform | `{"results":{"failed_checks":[...]}}` |
 
 The four tools together cover the four places a vulnerability enters this
 pipeline: the code, the secrets, the dependencies/images, and the cloud
 infrastructure.
+
+The CI pipeline builds and health-tests the application image once, exports it
+with its commit tag, archive digest, and Docker image ID, then passes that same
+artifact to Trivy and the post-policy deployment job. Neither scanning nor
+deployment rebuilds the image.
 
 ## The key idea: one normalized report
 
@@ -52,7 +57,7 @@ scanners/
 
 ## How to run
 
-Everything at once (local, mirrors the CI job):
+Everything at once (local):
 
 ```bash
 scanners/run_all.sh .                    # scan the repo
@@ -69,12 +74,20 @@ semgrep --config scanners/semgrep/semgrep.yml app/ --json --output reports/raw/s
 gitleaks dir . --config scanners/gitleaks/.gitleaks.toml \
   --report-format json --report-path reports/raw/gitleaks.json --exit-code 0
 
-# Trivy (dependencies)
-trivy fs . --config scanners/trivy/trivy.yaml --output reports/raw/trivy.json
+# Trivy (built application image, as in CI)
+docker build -t devsecops-sample-app:scan ./app
+trivy image devsecops-sample-app:scan --config scanners/trivy/trivy.yaml \
+  --format json --output reports/raw/trivy.json
 
 # Checkov (Terraform)
 checkov -d infrastructure/ --framework terraform -o json > reports/raw/checkov.json
 ```
+
+Scanner execution errors fail the scan job; findings are passed to the central
+policy gate. Checkov's finding exit is accepted only when its JSON report
+contains failed checks. Normalization requires all four native JSON files,
+rejects malformed or unexpected structures, and accepts valid empty results
+(such as `[]` for Gitleaks or empty `results` arrays).
 
 Then normalize and validate:
 

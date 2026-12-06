@@ -61,9 +61,15 @@ def evaluate(report, policy):
     validate(policy, POLICY_SCHEMA, "policy")
     summary = report["summary"]
     findings = report["findings"]
-    for key, field in (("by_severity", "severity"), ("by_scanner", "scanner")):
-        if Counter(summary[key]) != Counter(row[field] for row in findings):
-            raise ValueError(f"summary.{key} disagrees with the findings")
+    severity_counts = Counter(row["severity"] for row in findings)
+    for severity in LEVELS:
+        if summary["by_severity"].get(severity, 0) != severity_counts[severity]:
+            raise ValueError("summary.by_severity disagrees with the findings")
+    if set(summary["by_severity"]) != set(LEVELS):
+        raise ValueError("summary.by_severity disagrees with the findings")
+    scanner_counts = Counter(row["scanner"] for row in findings)
+    if summary["by_scanner"] != dict(scanner_counts):
+        raise ValueError("summary.by_scanner disagrees with the findings")
     if summary["total"] != len(findings):
         raise ValueError("summary.total disagrees with the findings")
 

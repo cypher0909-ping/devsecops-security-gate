@@ -1,26 +1,21 @@
-# Security scanning job for the DevSecOps Security Gate.
-#
-# OWNER: Najiyah (Security Scanning Lead). HANDOFF: Aaditya (Pipeline Lead) wires
-# this into the main security-pipeline.yml so it runs after build-and-test and
-# before the policy-gate.
-#
-# This workflow runs the four scanners, normalizes their output into one report
-# (reports/consolidated.json), validates it, and uploads it as an artifact named
-# "security-report". The policy-gate job downloads that artifact and makes the
-# deploy decision — the scanners never decide pass/fail here.
-#
-# To wire into the main pipeline, copy the `security-scans` job below into
-# security-pipeline.yml and set:
-#     security-scans:  { needs: build-and-test }
-#     policy-gate:     { needs: security-scans }   # Yihui's engine
-#     deploy:          { needs: policy-gate }      # Rachel's ECS deploy
+# Reusable security scan job. It scans the exact application image artifact
+# built and tested by security-pipeline.yml, then publishes normalized findings.
 
 name: Security Scans
 
 on:
-  push:
-  pull_request:
-  workflow_call:        # lets the main pipeline call this as a reusable job
+  workflow_call:
+    inputs:
+      scan_target:
+        description: Source directory scanned by Semgrep
+        required: false
+        type: string
+        default: app
+      tf_target:
+        description: Terraform directory scanned by Checkov
+        required: false
+        type: string
+        default: infrastructure
 
 permissions:
   contents: read
@@ -30,19 +25,15 @@ jobs:
     name: Run Scanners and Normalize
     runs-on: ubuntu-latest
 
-    # Defaults scan the real application and infrastructure. For the graded demo,
-    # override these (e.g. in a workflow_dispatch input or by editing here):
-    #   BLOCK run: SCAN_CODE_TARGET=tests/vulnerable  TF_TARGET=tests/vulnerable/terraform
-    #   PASS  run: SCAN_CODE_TARGET=tests/clean       TF_TARGET=tests/clean/terraform
     env:
-      SCAN_CODE_TARGET: "app"
-      TF_TARGET: "infrastructure"
+      SCAN_CODE_TARGET: ${{ inputs.scan_target || 'app' }}
+      TF_TARGET: ${{ inputs.tf_target || 'infrastructure' }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0        # Gitleaks can scan history if desired
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -65,28 +56,53 @@ jobs:
       - name: Prepare reports dir
         run: mkdir -p reports/raw
 
-      # --- Scanners. Each runs in report mode and never fails the build. ---
+      - name: Download tested application image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: scanned-app-image
+          path: ${{ runner.temp }}/scanned-app-image
+
+      - name: Verify and load tested application image
+        run: |
+          set -euo pipefail
+          python3 scanners/common/verify_image_artifact.py \
+            "$GITHUB_SHA" "$RUNNER_TEMP/scanned-app-image"
+          docker load --input "$RUNNER_TEMP/scanned-app-image/devsecops-app.tar"
+          expected_image_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' \
+            "$RUNNER_TEMP/scanned-app-image/image-metadata.json")"
+          actual_image_id="$(docker image inspect --format '{{.Id}}' \
+            "devsecops-sample-app:${GITHUB_SHA}")"
+          test "$actual_image_id" = "$expected_image_id"
+
+      # Findings are reported for the central policy gate; scanner execution and
+      # report-format errors fail this job.
       - name: Semgrep (SAST)
         run: |
           semgrep --config scanners/semgrep/semgrep.yml "$SCAN_CODE_TARGET" \
-            --json --quiet --output reports/raw/semgrep.json || true
+            --json --quiet --no-error --output reports/raw/semgrep.json
 
       - name: Gitleaks (secrets)
         run: |
-          gitleaks dir "$SCAN_CODE_TARGET" \
+          gitleaks dir . \
             --config scanners/gitleaks/.gitleaks.toml \
             --report-format json --report-path reports/raw/gitleaks.json \
-            --no-banner --exit-code 0 || true
+            --no-banner --exit-code 0
 
-      - name: Trivy (dependencies + filesystem)
+      - name: Trivy (dependencies + image)
         run: |
-          trivy fs "$SCAN_CODE_TARGET" --config scanners/trivy/trivy.yaml \
-            --output reports/raw/trivy.json || true
+          trivy image "devsecops-sample-app:${GITHUB_SHA}" \
+            --config scanners/trivy/trivy.yaml \
+            --format json --output reports/raw/trivy.json
 
       - name: Checkov (IaC / Terraform)
         run: |
-          checkov -d "$TF_TARGET" --framework terraform -o json --compact --quiet \
-            > reports/raw/checkov.json 2>/dev/null || true
+          set +e
+          checkov -d "$TF_TARGET" --framework terraform -o json --compact \
+            > reports/raw/checkov.json
+          status=$?
+          set -e
+          python3 scanners/common/validate_checkov.py \
+            "$status" reports/raw/checkov.json
 
       # --- Normalize + validate into the single report the gate consumes. ---
       - name: Normalize findings
@@ -109,20 +125,3 @@ jobs:
             reports/consolidated.json
             reports/raw/
           retention-days: 7
-
-  # ---------------------------------------------------------------------------
-  # STUB for Yihui + Aaditya — not owned by the scanner workstream. Shown so the
-  # handoff is unambiguous: the gate reads reports/consolidated.json.
-  #
-  # policy-gate:
-  #   name: Policy Gate
-  #   runs-on: ubuntu-latest
-  #   needs: security-scans
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: actions/download-artifact@v4
-  #       with: { name: security-report, path: reports }
-  #     - name: Evaluate policy
-  #       run: python3 policy-engine/main.py reports/consolidated.json
-  #       # exit non-zero => BLOCK => deploy job (needs: policy-gate) never runs
-  # ---------------------------------------------------------------------------

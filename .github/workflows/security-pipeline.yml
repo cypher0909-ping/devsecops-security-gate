@@ -9,16 +9,12 @@ permissions:
   contents: read
 
 jobs:
-
-  # JOB 1: Validate the project files
   validate:
     name: Validate Project
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
       - name: Check Application Files
         run: |
           test -f app/src/app.py
@@ -26,29 +22,23 @@ jobs:
           test -f app/Dockerfile
           echo "All required application files exist."
 
-  # JOB 2: Build and test the Docker application
   build-and-test:
     name: Build and Test Application
     runs-on: ubuntu-latest
     needs: validate
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
       - name: Check Docker Version
         run: docker --version
-
       - name: Build Docker Image
-        run: docker build -t devsecops-sample-app:ci ./app
-
+        run: docker build --tag "devsecops-sample-app:${GITHUB_SHA}" ./app
       - name: Start Application Container
         run: |
           docker run -d \
             -p 8080:8080 \
             --name devsecops-app \
-            devsecops-sample-app:ci
-
+            "devsecops-sample-app:${GITHUB_SHA}"
       - name: Test Application Health
         run: |
           for attempt in $(seq 1 10); do
@@ -63,18 +53,269 @@ jobs:
           echo "Application health check failed."
           docker logs devsecops-app
           exit 1
-
       - name: Stop Application Container
         if: always()
         run: docker rm -f devsecops-app || true
+      - name: Export tested image artifact
+        run: |
+          set -euo pipefail
+          artifact_dir="${RUNNER_TEMP}/scanned-app-image"
+          mkdir -p "$artifact_dir"
+          docker save \
+            --output "$artifact_dir/devsecops-app.tar" \
+            "devsecops-sample-app:${GITHUB_SHA}"
+          image_id="$(docker image inspect --format '{{.Id}}' \
+            "devsecops-sample-app:${GITHUB_SHA}")"
+          python3 - "$GITHUB_SHA" "$image_id" "$artifact_dir" <<'PY'
+          import hashlib
+          import json
+          import sys
+          from pathlib import Path
 
-# FUTURE INTEGRATION ORDER:
-#
-# security-scans:
-#   needs: build-and-test
-#
-# policy-gate:
-#   needs: security-scans
-#
-# deploy:
-#   needs: policy-gate
+          tag, image_id, directory = sys.argv[1:]
+          archive = Path(directory) / "devsecops-app.tar"
+          hasher = hashlib.sha256()
+          with archive.open("rb") as stream:
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  hasher.update(chunk)
+          digest = hasher.hexdigest()
+          metadata = {
+              "image_tag": tag,
+              "image_id": image_id,
+              "archive_sha256": digest,
+          }
+          (Path(directory) / "image-metadata.json").write_text(
+              json.dumps(metadata) + "\n", encoding="utf-8"
+          )
+          PY
+      - name: Upload tested image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: scanned-app-image
+          path: ${{ runner.temp }}/scanned-app-image/*
+          if-no-files-found: error
+          retention-days: 1
+
+  security-scans:
+    name: Security Scans
+    needs: build-and-test
+    uses: ./.github/workflows/security-scans.yml
+
+  policy-gate:
+    name: Policy Gate
+    needs: security-scans
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install gate dependency
+        run: pip install -r policy-engine/requirements.txt
+      - name: Download security report
+        uses: actions/download-artifact@v4
+        with:
+          name: security-report
+          path: reports
+      - name: Evaluate policy
+        id: gate
+        run: |
+          set +e
+          python3 policy-engine/main.py reports/consolidated.json \
+            --offline \
+            --output reports/gate.json
+          status=$?
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+      - name: Upload gate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-report
+          path: reports/gate.json
+          retention-days: 7
+
+  deploy:
+    name: Deploy to ECS
+    needs: policy-gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: us-east-1
+      ECR_REPOSITORY: devsecops-app
+      ECS_CLUSTER: devsecops-cluster
+      ECS_SERVICE: devsecops-service
+      ECS_TASK_FAMILY: devsecops-task
+      ECS_CONTAINER: devsecops-app
+      ECS_CONTAINER_PORT: "8080"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download gate report
+        uses: actions/download-artifact@v4
+        with:
+          name: gate-report
+          path: reports
+
+      - name: Require policy PASS
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("reports/gate.json")
+          if not path.is_file():
+              raise SystemExit("Deployment blocked: gate report is missing")
+
+          report = json.loads(path.read_text(encoding="utf-8"))
+          if report.get("decision") != "PASS":
+              raise SystemExit(
+                  f"Deployment blocked: policy decision is {report.get('decision', 'UNKNOWN')}"
+              )
+          print("Policy gate PASS: deployment is authorized.")
+          PY
+
+      - name: Download policy-approved image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: scanned-app-image
+          path: ${{ runner.temp }}/scanned-app-image
+
+      - name: Verify and load policy-approved image artifact
+        run: |
+          set -euo pipefail
+          python3 scanners/common/verify_image_artifact.py \
+            "$GITHUB_SHA" "$RUNNER_TEMP/scanned-app-image"
+          docker load --input "$RUNNER_TEMP/scanned-app-image/devsecops-app.tar"
+          expected_image_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' \
+            "$RUNNER_TEMP/scanned-app-image/image-metadata.json")"
+          actual_image_id="$(docker image inspect --format '{{.Id}}' \
+            "devsecops-sample-app:${GITHUB_SHA}")"
+          test "$actual_image_id" = "$expected_image_id"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::653240455492:role/github-actions-deploy-role
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS account
+        run: |
+          set -euo pipefail
+          account_id="$(aws sts get-caller-identity --query Account --output text)"
+          if [ "$account_id" != "653240455492" ]; then
+            echo "Deployment blocked: assumed AWS account $account_id; expected 653240455492."
+            exit 1
+          fi
+          echo "Verified AWS account $account_id."
+
+      - name: Tag and push policy-approved image
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ECR_REGISTRY="653240455492.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          ECR_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+
+          aws ecr get-login-password --region "$AWS_REGION" |
+            docker login --username AWS --password-stdin \
+              "$ECR_REGISTRY"
+
+          docker tag "devsecops-sample-app:${IMAGE_TAG}" "$ECR_URI"
+          docker push "$ECR_URI"
+          echo "ecr_uri=${ECR_URI}" >> "$GITHUB_ENV"
+
+      - name: Register ECS task definition
+        run: |
+          set -euo pipefail
+          aws ecs describe-task-definition \
+            --task-definition "$ECS_TASK_FAMILY" \
+            --query taskDefinition \
+            --output json > /tmp/task-definition.json
+
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          source = json.loads(Path("/tmp/task-definition.json").read_text())
+          image = os.environ["ecr_uri"]
+          container_name = os.environ["ECS_CONTAINER"]
+          port = int(os.environ["ECS_CONTAINER_PORT"])
+
+          for container in source["containerDefinitions"]:
+              if container["name"] == container_name:
+                  container["image"] = image
+                  container["portMappings"] = [{
+                      "containerPort": port,
+                      "hostPort": port,
+                      "protocol": "tcp",
+                  }]
+                  break
+          else:
+              raise SystemExit(f"Container {container_name} not found in task definition")
+
+          registerable = {
+              key: source[key]
+              for key in (
+                  "family",
+                  "taskRoleArn",
+                  "executionRoleArn",
+                  "networkMode",
+                  "containerDefinitions",
+                  "volumes",
+                  "placementConstraints",
+                  "requiresCompatibilities",
+                  "cpu",
+                  "memory",
+                  "runtimePlatform",
+                  "ephemeralStorage",
+                  "inferenceAccelerators",
+                  "proxyConfiguration",
+              )
+              if key in source
+          }
+          Path("/tmp/register-task-definition.json").write_text(
+              json.dumps(registerable), encoding="utf-8"
+          )
+          PY
+
+          TASK_REVISION="$(aws ecs register-task-definition \
+            --cli-input-json file:///tmp/register-task-definition.json \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text)"
+          echo "task_definition_arn=${TASK_REVISION}" >> "$GITHUB_ENV"
+
+      - name: Update ECS service and wait stable
+        run: |
+          set -euo pipefail
+          aws ecs update-service \
+            --cluster "$ECS_CLUSTER" \
+            --service "$ECS_SERVICE" \
+            --task-definition "$task_definition_arn" \
+            --force-new-deployment \
+            --output json >/tmp/update-service.json
+          aws ecs wait services-stable \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE"
+
+      - name: Verify ECS container health
+        run: |
+          set -euo pipefail
+          TASK_ARNS="$(aws ecs list-tasks \
+            --cluster "$ECS_CLUSTER" \
+            --service-name "$ECS_SERVICE" \
+            --desired-status RUNNING \
+            --query 'taskArns' \
+            --output text)"
+          test -n "$TASK_ARNS" && test "$TASK_ARNS" != "None"
+          python3 scripts/wait_for_ecs_health.py \
+            "$ECS_CLUSTER" "$ECS_CONTAINER" $TASK_ARNS
