@@ -120,14 +120,15 @@ python -m checkov.main -d . --framework terraform --compact
 ```
 
 ### Scan Results
-| Metric | Initial Scan | Previous Scan | Latest Scan |
-|---|---:|---:|---:|
-| Passed | 49 | 69 | 66 |
-| Failed | 7 | 0 | 0 |
-| Skipped | 0 | 1 | 1 |
+| Metric | Initial Scan | After Remediation | Before IAM Update | Latest Scan |
+|---|---:|---:|---:|---:|
+| Passed | 49 | 69 | 66 | 59 |
+| Failed | 7 | 0 | 0 | 0 |
+| Skipped | 0 | 1 | 1 | 1 |
 
-Six of the seven original security findings were remediated. The latest scan, performed using Checkov version 3.4.14, reported 66 passing checks, zero failures, and one documented security exception. The difference in evaluated check counts between the previous and latest scans has not yet been established.
+Six of the seven original security findings were remediated. The latest scan, performed using Checkov version 3.4.14 across all 12 Terraform files, reported 59 passing checks, zero failures, and one documented security exception (CKV_AWS_333).
 
+The reason for the variation in evaluated check counts between scans has not been established. No new failures were reported in the latest scan.
 
 ### Security Findings
 
@@ -294,12 +295,12 @@ Terraform state files must be retained securely until infrastructure cleanup is 
 | VPC and network configuration | Provisioned; subnets, security groups, and routing verified |
 | ECR repository | Provisioned; encryption, scanning, immutability, and lifecycle policy verified |
 | ECS cluster and service | Provisioned; service active with zero desired tasks |
-| IAM roles and policies | Provisioned; deployment policy reviewed through AWS CLI |
+| IAM roles and policies | Provisioned; restricted ECS task verification permissions added successfully through Terraform; effective workflow authorization pending testing |
 | GitHub Actions OIDC | Live trust policy verified; workflow authentication pending testing |
 | KMS encryption | Provisioned; ECR and CloudWatch encryption configuration verified |
 | CloudWatch logging | Log group, retention, encryption, and ECS logging configuration verified |
 | VPC flow logging | Provisioned; runtime log delivery not yet verified |
-| Checkov security validation | 66 passed, 0 failed, 1 documented exception |
+| Checkov security validation | 59 passed, 0 failed, 1 documented exception |
 | CI/CD security gate integration | Implemented; passing pipeline reported by CI/CD lead |
 | ECS deployment workflow | Implemented; end-to-end AWS execution pending |
 | ECS container health check | Configuration verified for `/health` on port 8080; runtime health verification pending |
@@ -321,17 +322,18 @@ Historical workflow run 47687566875 was explicitly cancelled by the repository o
 End-to-end AWS deployment remains untested. Deployment execution must be coordinated between the infrastructure and CI/CD leads after reviewing outstanding IAM permissions, image availability, and ECS service capacity.
 
 
-### Deployment IAM Permissions Requiring Owner Review
+### Deployment IAM Permissions
 
-AWS CLI verification confirmed the GitHub Actions deployment role, its repository- and branch-restricted OIDC trust policy, and its existing ECR, ECS, and IAM PassRole permissions.
+The GitHub Actions deployment role has been updated to include the read-only permissions required for ECS task verification:
 
-The deployment workflow documentation identifies `ecs:ListTasks` and `ecs:DescribeTasks` as required for post-deployment task and health verification. These permissions are not present in the currently verified deployment policy.
+- `ecs:ListTasks`, restricted to the project ECS cluster through an IAM condition.
+- `ecs:DescribeTasks`, restricted to task resources within the project ECS cluster.
 
-The required permissions must be reviewed against the deployment workflow and added with appropriate resource and condition restrictions where supported by AWS. Existing IAM security controls must not be weakened.
+The IAM policy update was successfully applied through Terraform, with zero resources added, one resource changed, and zero resources destroyed.
 
-Successful GitHub Actions OIDC authentication and effective deployment permissions remain subject to end-to-end integration testing.
+Existing ECR permissions, ECS service permissions, IAM PassRole restrictions, and repository-specific OIDC trust remain unchanged.
 
-GitHub Actions will register new ECS task definition revisions containing approved container images. Subsequent Terraform applies must be coordinated with the CI/CD lead to prevent unintentionally restoring an outdated image reference or resetting the ECS service desired count. Terraform state and deployment ownership must be reconciled before future infrastructure changes.
+The live AWS policy verification confirmed the DescribeTasks permission. Final confirmation of ListTasks and effective GitHub Actions authorization remain pending.
 
 The Terraform default for `desired_count` is zero, and the deployment workflow does not automatically change service capacity.
 
@@ -340,7 +342,12 @@ Before coordinated deployment testing, an approved container image must be avail
 The desired count remains zero until these prerequisites are satisfied to prevent failed image pulls and unnecessary AWS costs.
 
 ## Final AWS Deployment Readiness
-
+| Result | Count |
+|---|---:|
+| Passed | 59 |
+| Failed | 0 |
+| Skipped | 1 |
+| Total | 60 |
 ### ECS Application Configuration
 
 - AWS Region: `us-east-1`
@@ -391,7 +398,7 @@ Terraform infrastructure was evaluated using Checkov version 3.4.14.
 
 AWS infrastructure has been successfully provisioned, and core resource configurations have been verified through AWS CLI. The ECS service is active and references task definition revision 4, which includes port 8080 and the `/health` container health check.
 
-The desired task count remains zero pending coordinated deployment testing. Infrastructure provisioning is complete; however, full deployment readiness remains dependent on reviewing the outstanding IAM permissions, confirming image availability in ECR, and validating the GitHub Actions deployment workflow.
+The desired task count remains zero pending coordinated deployment testing. Infrastructure provisioning and the identified IAM policy updates are complete. Remaining deployment validation includes effective GitHub Actions authorization, image availability in ECR, ECS task execution, application health, and CloudWatch log delivery.
 
 Remaining integration validation includes:
 
