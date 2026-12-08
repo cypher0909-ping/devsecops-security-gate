@@ -1,4 +1,3 @@
-
 resource "aws_iam_role_policy" "github_deployment" {
   name = "github-actions-deployment-policy"
   role = aws_iam_role.github_actions.id
@@ -44,6 +43,28 @@ resource "aws_iam_role_policy" "github_deployment" {
           "ecs:DescribeServices"
         ]
         Resource = aws_ecs_service.app.id
+      },
+      {
+        Sid      = "ECSListTasks"
+        Effect   = "Allow"
+        Action   = "ecs:ListTasks"
+        Resource = "*"
+        Condition = {
+          ArnEquals = {
+            "ecs:cluster" = aws_ecs_cluster.main.arn
+          }
+        }
+      },
+      {
+        Sid      = "ECSDescribeTasks"
+        Effect   = "Allow"
+        Action   = "ecs:DescribeTasks"
+        Resource = "arn:aws:ecs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:task/${aws_ecs_cluster.main.name}/*"
+        Condition = {
+          ArnEquals = {
+            "ecs:cluster" = aws_ecs_cluster.main.arn
+          }
+        }
       },
       {
         Sid    = "PassECSTaskRoles"
