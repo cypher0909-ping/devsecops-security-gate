@@ -1,105 +1,307 @@
 # DevSecOps Security Gate
 
-A complete CI security gate that combines application and infrastructure
-scanning, normalized findings, policy evaluation, AI-assisted remediation,
-and a Docker health check.
+A DevSecOps security gate that integrates application and infrastructure security scanning, normalized security findings, policy evaluation, AI-assisted remediation guidance, and container health validation into a CI/CD pipeline.
 
-## Repository layout
+The project is designed to identify security vulnerabilities before deployment and prevent applications from progressing when configured security policies are not satisfied.
 
-- `app/` — Flask application and container build definition.
-- `scanners/` — Semgrep, Trivy, Gitleaks, Checkov, normalization and validation.
-- `policy-engine/` — block/warn policy evaluation and gate report generation.
-- `ai-triage/` — local remediation and optional Gemini advisory triage.
-- `infrastructure/` — Terraform for AWS networking, ECR, ECS, IAM, OIDC and observability.
-- `reports/` — generated security reports.
-- `.github/workflows/security-pipeline.yml` — build, scan and policy gate pipeline.
-- `tests/` — vulnerable and clean examples, plus policy tests.
+## Project Overview
 
-## Pipeline behavior
+The DevSecOps Security Gate automates security validation through GitHub Actions. It combines multiple security scanners, standardizes their findings, evaluates results against a configurable policy, and controls deployment eligibility.
 
-The main workflow builds the application, runs a container health check, invokes
-the reusable scanner workflow, and evaluates `reports/consolidated.json`.
-Python tests and Terraform format/validation checks must also pass before the
-policy job can complete. The policy blocks critical or high findings and applies
-the configured IaC severity floors in `policy-engine/policy.json`. A blocked or
-failed prerequisite prevents deployment. The OIDC-protected ECS deployment job
-is eligible only for a `push` to `main` after policy PASS when the repository
-variable `ENABLE_ECS_DEPLOY` is set to the exact string `true`. Pull request and
-feature-branch runs do not deploy.
+The pipeline integrates:
 
-The current repository variable value is `true`; it must be changed to `false`
-or unset until live deployment is authorized by the repository owner. Enabling
-deployment requires separate authorization and review of the role permissions
-and ECS service capacity.
+- Semgrep for static application security testing (SAST).
+- Gitleaks for secret detection.
+- Trivy for container and dependency vulnerability scanning.
+- Checkov for Infrastructure-as-Code security scanning.
+- A policy engine for security gate decisions.
+- Docker-based application build and health testing.
+- Terraform validation for AWS infrastructure.
+- GitHub Actions CI/CD.
+- AWS OIDC-based deployment integration.
+- Optional AI-assisted remediation guidance.
 
-The latest complete main validation is run
-[47687953432](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47687953432)
-on commit `24040604544f9cd0c36f178540313b24b623322d`. All validation, build,
-security-scan, and policy jobs succeeded; Policy Gate reported PASS with 0
-blockers and 7 warnings. Deploy to ECS was skipped, so this run does not
-validate a live AWS deployment. The earlier main run
-[47687566875](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47687566875)
-was canceled by the repository owner, as requested in the conversation; it was
-not a successful validation. An earlier complete run
-after switching from Debian slim to Alpine ([run 47681561021](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681561021))
-also passed policy with 0 blockers and 7 warnings. The earlier Debian-based
-image run ([run 47681253918](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681253918))
-was blocked by 86 Trivy OS-package findings (2 critical, 84 high); the Alpine
-run resolved those blocking findings without changing policy. AWS account,
-role trust, and live permissions must be verified by an authorized owner
-before enabling deployment.
+## Repository Structure
+
+| Directory / File | Description |
+|---|---|
+| `app/` | Flask application and Docker build configuration |
+| `scanners/` | Security scanners, finding normalization, and validation |
+| `policy-engine/` | Security policy evaluation and gate report generation |
+| `ai-triage/` | Remediation guidance and optional Gemini advisory triage |
+| `infrastructure/` | Terraform configuration for AWS networking, ECR, ECS, IAM, OIDC, and monitoring |
+| `reports/` | Security scan reports and sample consolidated findings |
+| `.github/workflows/security-pipeline.yml` | Main CI/CD security pipeline |
+| `tests/` | Unit tests, vulnerable fixtures, and clean fixtures |
+| `docs/` | Security scanner documentation and findings |
+
+## CI/CD Pipeline
+
+The main GitHub Actions workflow performs the following stages:
+
+1. Validate project files and configuration.
+2. Run Python unit tests.
+3. Validate Terraform formatting and configuration.
+4. Build the application container.
+5. Execute the application health check.
+6. Run integrated security scanners.
+7. Normalize and validate scanner reports.
+8. Evaluate the consolidated findings against the security policy.
+9. Determine whether deployment is eligible.
+
+The policy engine blocks critical or high severity findings and applies the configured Infrastructure-as-Code severity thresholds.
+
+A failed prerequisite or blocked policy decision prevents deployment.
+
+### Deployment Controls
+
+The AWS ECS deployment job is restricted to an authorized push to the `main` branch after successful validation and a passing policy gate.
+
+Deployment requires the repository variable `ENABLE_ECS_DEPLOY` to be explicitly set to `true`.
+
+Live ECS deployment remains disabled pending team authorization and coordinated infrastructure validation.
+
+The deployment workflow uses GitHub Actions OIDC authentication rather than permanent AWS access keys.
+
+The ECS service is configured with a desired task count of zero by default to minimize AWS compute costs. The workflow does not automatically increase ECS service capacity.
+
+A live AWS deployment requires an approved container image, appropriate ECS service capacity, successful AWS authorization, and coordinated deployment testing.
+
+## Pipeline Architecture
 
 ```mermaid
-flowchart LR
-    A[Push or Pull Request] --> B[Validate Files]
-    B --> C[Build and Health Test]
-    C --> D[Semgrep, Gitleaks, Trivy, Checkov]
-    D --> E[Normalize and Validate Report]
-    E --> F{Policy Gate}
-    B --> U[Python Unit Tests]
-    B --> T[Terraform Format and Validate]
-    U --> F
-    T --> F
-    F -->|PASS on opted-in main push| G[OIDC-gated ECS deployment]
-    F -->|PASS on PR or feature branch| I[Gate Report]
-    F -->|BLOCK| H[Stop before deployment]
+flowchart TD
+    A[Push or Pull Request] --> B[Validate Project]
+    B --> C[Python Unit Tests]
+    B --> D[Terraform Format and Validate]
+    B --> E[Build and Health Test Application]
+
+    E --> F[Semgrep]
+    E --> G[Gitleaks]
+    E --> H[Trivy]
+    E --> I[Checkov]
+
+    F --> J[Normalize and Validate Reports]
+    G --> J
+    H --> J
+    I --> J
+
+    C --> K{Security Policy Gate}
+    D --> K
+    J --> K
+
+    K -->|PASS| L[Deployment Eligibility Check]
+    K -->|BLOCK| M[Stop Deployment]
+
+    L -->|Authorized Main Push| N[AWS OIDC Authentication]
+    N --> O[Amazon ECR]
+    O --> P[Amazon ECS Deployment]
+
+    L -->|PR or Deployment Disabled| Q[Validation Complete]
 ```
 
-Workflow runs are serialized per pull request or branch without cancelling an
-active deployment. The application container runs Gunicorn as a non-root user
-and serves its health endpoint at `/health` on port 8080.
-The ECS service's Terraform default desired count is zero to avoid running
-Fargate task charges. Before publishing the image to ECR or updating the ECS
-service, deployment checks the service's desired capacity and fails closed if
-it is zero. CI does not change the desired count. Positive desired capacity is
-required to proceed with deployment and to perform ECS task health
-verification.
+## Security Scanners
 
-## Local demonstration
+### Semgrep
+
+Performs static application security testing to identify insecure coding patterns and potential application vulnerabilities.
+
+### Gitleaks
+
+Detects hardcoded credentials, API keys, tokens, and other sensitive information in source code.
+
+### Trivy
+
+Scans application dependencies and container images for known vulnerabilities.
+
+### Checkov
+
+Evaluates Terraform and Infrastructure-as-Code configurations against security best practices.
+
+### Finding Normalization
+
+Scanner findings are normalized into a consistent schema so that the policy engine can evaluate severity levels and security conditions uniformly.
+
+## Security Policy Gate
+
+The policy engine evaluates consolidated scanner reports and determines whether the project passes or is blocked.
+
+The normalized severity levels are:
+
+- Critical
+- High
+- Medium
+- Low
+- Info
+
+The configured policy blocks critical and high findings and applies Infrastructure-as-Code severity floors.
+
+The project includes vulnerable and clean fixtures to demonstrate the expected behavior:
+
+| Scenario | Expected Result |
+|---|---|
+| Vulnerable application and infrastructure fixtures | BLOCK |
+| Clean application and infrastructure fixtures | PASS |
+| Critical or high severity findings | BLOCK |
+| Invalid or malformed scanner reports | Fail closed |
+| Missing required validation prerequisites | Prevent deployment |
+
+A clean policy result does not necessarily mean that every scanner reports zero findings. It means that the findings satisfy the configured policy thresholds.
+
+## Local Demonstration
+
+### Build and Test the Application
 
 ```bash
 docker build -t devsecops-sample-app:local ./app
-docker run --rm -d -p 8080:8080 --name devsecops-app devsecops-sample-app:local
+
+docker run --rm -d \
+  -p 8080:8080 \
+  --name devsecops-app \
+  devsecops-sample-app:local
+
 curl --fail http://localhost:8080/health
+
 docker rm -f devsecops-app
-
-python3 -m pip install -r policy-engine/requirements.txt -r app/src/requirements.txt
-python3 -m unittest discover -s tests/policy-tests -p 'test_*.py' -v
-
-# CI also runs a real Gitleaks synthetic-secret smoke test after installing it.
-python3 scripts/test_gitleaks_detection.py
-
-# Vulnerable fixture: scanner report then policy result (run after tools are installed)
-scanners/run_all.sh tests/vulnerable
-python3 policy-engine/main.py reports/consolidated.json --offline
-
-# Clean fixture: should pass
-scanners/run_all.sh tests/clean
-python3 policy-engine/main.py reports/consolidated.json --offline
 ```
 
-For scanner installation and fixture details, see
-[`scanners/README.md`](scanners/README.md),
-[`tests/README.md`](tests/README.md), and
-[`docs/SCANNER-FINDINGS.md`](docs/SCANNER-FINDINGS.md).
+The application health endpoint is `/health` and listens on port 8080.
+
+### Install Python Dependencies
+
+```bash
+python3 -m pip install \
+  -r policy-engine/requirements.txt \
+  -r app/src/requirements.txt
+```
+
+### Run Unit Tests
+
+```bash
+python3 -m unittest discover \
+  -s tests/policy-tests \
+  -p 'test_*.py' \
+  -v
+```
+
+### Run the Gitleaks Detection Test
+
+```bash
+python3 scripts/test_gitleaks_detection.py
+```
+
+### Demonstrate the Vulnerable Fixture
+
+Run the scanners against the vulnerable test fixture and evaluate the report:
+
+```bash
+scanners/run_all.sh tests/vulnerable
+
+python3 policy-engine/main.py \
+  reports/consolidated.json \
+  --offline
+```
+
+The vulnerable scenario is expected to produce a blocking policy decision.
+
+### Demonstrate the Clean Fixture
+
+```bash
+scanners/run_all.sh tests/clean
+
+python3 policy-engine/main.py \
+  reports/consolidated.json \
+  --offline
+```
+
+The clean scenario is expected to pass the configured security policy.
+
+For additional scanner installation and fixture information, refer to:
+
+- [`scanners/README.md`](scanners/README.md)
+- [`tests/README.md`](tests/README.md)
+- [`docs/SCANNER-FINDINGS.md`](docs/SCANNER-FINDINGS.md)
+
+## AWS Infrastructure
+
+Terraform is used to manage the AWS deployment infrastructure.
+
+The infrastructure includes:
+
+- Amazon VPC and networking.
+- Amazon ECR container registry.
+- Amazon ECS Fargate.
+- AWS IAM roles and permissions.
+- GitHub Actions OIDC integration.
+- Amazon CloudWatch logging and monitoring.
+- KMS encryption.
+- VPC Flow Logs.
+
+The initial ECS desired task count is zero to reduce recurring compute costs.
+
+The infrastructure implementation and security validation are documented in [`infrastructure/README.md`](infrastructure/README.md).
+
+### AWS Deployment Status
+
+The AWS infrastructure has been provisioned according to the infrastructure team's reported status.
+
+The CI/CD workflow has been integrated and its automated validation jobs are passing.
+
+The following end-to-end runtime validations remain separate from CI validation and must be confirmed by the infrastructure team:
+
+- GitHub Actions OIDC authentication against AWS.
+- Container image availability in ECR.
+- ECS task execution.
+- Runtime application health verification.
+- CloudWatch log delivery.
+- End-to-end ECS deployment and rollback behavior.
+
+Live AWS deployment is not claimed as completed in this README.
+
+## Latest CI/CD Validation
+
+The latest merged CI/CD implementation is commit:
+
+`9cf5765b32e4a0b6a3679832a25cca4e5f05ecf5`
+
+The local Python unit test suite completed successfully:
+
+- Tests executed: 53
+- Result: All tests passed
+- Execution time: 2.833 seconds
+
+The following main-branch GitHub Actions workflow runs completed successfully after the infrastructure and CI/CD integration merges:
+
+- [PR #3 merge validation](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/48369060395)
+- [PR #4 merge validation](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/48369123075)
+
+The automated validation jobs succeeded, including Python unit tests, project validation, Terraform format and validation, application build and health testing, security scanning, and policy evaluation.
+
+The ECS deployment job was skipped. These successful CI runs validate the automated pipeline but do not constitute proof of a live AWS application deployment.
+
+## Security and Cost Considerations
+
+The project incorporates several security and cost-conscious controls:
+
+- Security policy enforcement before deployment.
+- OIDC-based AWS authentication.
+- Restricted IAM deployment permissions.
+- Container image scanning.
+- Infrastructure security scanning.
+- Container health checks.
+- ECS deployment circuit breaker and rollback configuration.
+- Zero initial ECS desired task count.
+- Avoidance of unnecessary continuously running compute resources.
+
+AWS services including KMS, CloudWatch, ECR storage, public IPv4 addresses, and running Fargate tasks may incur charges.
+
+Live deployment and infrastructure cleanup should be coordinated with the infrastructure owner.
+
+## Conclusion
+
+The DevSecOps Security Gate demonstrates an automated approach to integrating application security, infrastructure security, policy enforcement, and deployment controls into a CI/CD workflow.
+
+The automated pipeline is implemented and its latest main-branch validation runs are successful. The project is designed to prevent deployment when security policy requirements are not met.
+
+Final end-to-end AWS deployment validation and project demonstration remain subject to team coordination and authorization.
 
