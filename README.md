@@ -39,8 +39,8 @@ security-scan, and policy jobs succeeded; Policy Gate reported PASS with 0
 blockers and 7 warnings. Deploy to ECS was skipped, so this run does not
 validate a live AWS deployment. The earlier main run
 [47687566875](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47687566875)
-was canceled by the repository owner at the cancellation request noted in the
-conversation; it was not a successful validation. An earlier complete run
+was canceled by the repository owner, as requested in the conversation; it was
+not a successful validation. An earlier complete run
 after switching from Debian slim to Alpine ([run 47681561021](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681561021))
 also passed policy with 0 blockers and 7 warnings. The earlier Debian-based
 image run ([run 47681253918](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681253918))
