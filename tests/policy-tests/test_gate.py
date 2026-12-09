@@ -597,18 +597,35 @@ class DeploymentWorkflow(unittest.TestCase):
         before_deploy = self.workflow[:self.workflow.index("  deploy:")]
         self.assertNotIn("id-token: write", before_deploy)
 
-    def test_ecs_health_permissions_are_documented_for_owner(self):
+    def test_ecs_health_permissions_are_scoped_to_project_cluster(self):
         policy = (ROOT / "infrastructure/github_permissions.tf").read_text(
             encoding="utf-8"
         )
-        documentation = (ROOT / "infrastructure/README.md").read_text(
-            encoding="utf-8"
+        list_tasks = policy[
+            policy.index("ECSListTasks"):policy.index("ECSDescribeTasks")
+        ]
+        describe_tasks = policy[
+            policy.index("ECSDescribeTasks"):policy.index("PassECSTaskRoles")
+        ]
+
+        self.assertRegex(list_tasks, r'Action\s*=\s*"ecs:ListTasks"')
+        self.assertRegex(list_tasks, r'Resource\s*=\s*"\*"')
+        self.assertRegex(
+            list_tasks,
+            r'"ecs:cluster"\s*=\s*aws_ecs_cluster\.main\.arn',
         )
-        self.assertNotIn('"ecs:ListTasks"', policy)
-        self.assertNotIn('"ecs:DescribeTasks"', policy)
-        self.assertIn("`ecs:ListTasks`", documentation)
-        self.assertIn("`ecs:DescribeTasks`", documentation)
-        self.assertIn("authorized IAM owner", documentation)
+        self.assertRegex(describe_tasks, r'Action\s*=\s*"ecs:DescribeTasks"')
+        self.assertRegex(
+            describe_tasks,
+            r'Resource\s*=\s*"arn:aws:ecs:\$\{var\.aws_region\}:'
+            r'\$\{data\.aws_caller_identity\.current\.account_id\}:task/'
+            r'\$\{aws_ecs_cluster\.main\.name\}/\*"',
+        )
+        self.assertNotRegex(describe_tasks, r'Resource\s*=\s*"\*"')
+        self.assertRegex(
+            describe_tasks,
+            r'"ecs:cluster"\s*=\s*aws_ecs_cluster\.main\.arn',
+        )
 
     def test_ecs_health_retry_waits_then_succeeds(self):
         deploy = self.workflow[self.workflow.index("  deploy:"):]
