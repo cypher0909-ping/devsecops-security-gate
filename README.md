@@ -23,21 +23,27 @@ Python tests and Terraform format/validation checks must also pass before the
 policy job can complete. The policy blocks critical or high findings and applies
 the configured IaC severity floors in `policy-engine/policy.json`. A blocked or
 failed prerequisite prevents deployment. The OIDC-protected ECS deployment job
-is eligible only for a push to `main` after policy PASS and the explicit
-`ENABLE_ECS_DEPLOY=true` opt-in.
+is eligible only for a `push` to `main` after policy PASS when the repository
+variable `ENABLE_ECS_DEPLOY` is set to the exact string `true`. Pull request and
+feature-branch runs do not deploy.
 
-ECS deployment is disabled unless the repository variable
-`ENABLE_ECS_DEPLOY` is explicitly set to the exact string `true`. It is unset
-by default; enabling it requires separate AWS authorization and review of the
-role permissions and ECS service capacity.
+The current repository variable value is `true`; it must be changed to `false`
+or unset until live deployment is authorized by the repository owner. Enabling
+deployment requires separate authorization and review of the role permissions
+and ECS service capacity.
 
-Main run [47687566875](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47687566875)
-for commit `a61fccce` was explicitly cancelled by the repository owner to
-prevent deployment. This was not an automatic concurrency cancellation or a
-Docker startup failure; the run did not complete CI. A previous complete run
+The latest complete main validation is run
+[47687953432](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47687953432)
+on commit `24040604544f9cd0c36f178540313b24b623322d`. All validation, build,
+security-scan, and policy jobs succeeded; Policy Gate reported PASS with 0
+blockers and 7 warnings. Deploy to ECS was skipped, so this run does not
+validate a live AWS deployment. The earlier main run
+[47687566875](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47687566875)
+was canceled by the repository owner, as requested in the conversation; it was
+not a successful validation. An earlier complete run
 after switching from Debian slim to Alpine ([run 47681561021](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681561021))
-passed policy with 0 blockers and 7 warnings, but predates the current Gunicorn
-startup change. The earlier Debian-based image run ([run 47681253918](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681253918))
+also passed policy with 0 blockers and 7 warnings. The earlier Debian-based
+image run ([run 47681253918](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/47681253918))
 was blocked by 86 Trivy OS-package findings (2 critical, 84 high); the Alpine
 run resolved those blocking findings without changing policy. AWS account,
 role trust, and live permissions must be verified by an authorized owner
@@ -62,10 +68,12 @@ flowchart LR
 Workflow runs are serialized per pull request or branch without cancelling an
 active deployment. The application container runs Gunicorn as a non-root user
 and serves its health endpoint at `/health` on port 8080.
-The ECS service's Terraform default desired count is zero: this avoids running
-Fargate task charges, but leaves the service unavailable and prevents the
-deployment health check from finding a task until an authorized owner chooses
-to scale it. No scaling is performed by CI.
+The ECS service's Terraform default desired count is zero to avoid running
+Fargate task charges. Before publishing the image to ECR or updating the ECS
+service, deployment checks the service's desired capacity and fails closed if
+it is zero. CI does not change the desired count. Positive desired capacity is
+required to proceed with deployment and to perform ECS task health
+verification.
 
 ## Local demonstration
 

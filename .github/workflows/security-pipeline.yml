@@ -272,6 +272,17 @@ jobs:
           fi
           echo "Verified AWS account $account_id."
 
+      - name: Require positive ECS service capacity
+        run: |
+          set -euo pipefail
+          aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --query 'services[0].{desiredCount:desiredCount,runningCount:runningCount,pendingCount:pendingCount}' \
+            --output json > /tmp/ecs-service-before-publish.json
+          python3 scripts/verify_ecs_capacity.py \
+            /tmp/ecs-service-before-publish.json
+
       - name: Tag and push policy-approved image
         env:
           IMAGE_TAG: ${{ github.sha }}
@@ -365,6 +376,13 @@ jobs:
       - name: Verify ECS container health
         run: |
           set -euo pipefail
+          aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --query 'services[0].{desiredCount:desiredCount,runningCount:runningCount,pendingCount:pendingCount}' \
+            --output json > /tmp/ecs-service-before-health.json
+          python3 scripts/verify_ecs_capacity.py \
+            /tmp/ecs-service-before-health.json
           TASK_ARNS="$(aws ecs list-tasks \
             --cluster "$ECS_CLUSTER" \
             --service-name "$ECS_SERVICE" \
