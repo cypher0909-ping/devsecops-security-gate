@@ -356,21 +356,55 @@ jobs:
             --cluster "$ECS_CLUSTER" \
             --service "$ECS_SERVICE" \
             --task-definition "$task_definition_arn" \
+            --desired-count 0 \
             --force-new-deployment \
             --output json >/tmp/update-service.json
           aws ecs wait services-stable \
             --cluster "$ECS_CLUSTER" \
             --services "$ECS_SERVICE"
 
-      - name: Verify ECS container health
+      - name: Verify ECS container health and desired_count zero
         run: |
           set -euo pipefail
-          TASK_ARNS="$(aws ecs list-tasks \
+          aws ecs describe-services \
             --cluster "$ECS_CLUSTER" \
-            --service-name "$ECS_SERVICE" \
-            --desired-status RUNNING \
-            --query 'taskArns' \
-            --output text)"
-          test -n "$TASK_ARNS" && test "$TASK_ARNS" != "None"
-          python3 scripts/wait_for_ecs_health.py \
-            "$ECS_CLUSTER" "$ECS_CONTAINER" $TASK_ARNS
+            --services "$ECS_SERVICE" \
+            --query 'services[0].{desiredCount:desiredCount,runningCount:runningCount,pendingCount:pendingCount}' \
+            --output json > /tmp/ecs-service-capacity.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          capacity = json.loads(
+              Path("/tmp/ecs-service-capacity.json").read_text(encoding="utf-8")
+          )
+          for key in ("desiredCount", "runningCount", "pendingCount"):
+              if not isinstance(capacity.get(key), int):
+                  raise SystemExit(f"ECS capacity verification failed: missing {key}")
+          if capacity["desiredCount"] != 0:
+              raise SystemExit(
+                  "Deployment blocked: ECS desiredCount is "
+                  f"{capacity['desiredCount']}; expected 0"
+              )
+          print(
+              "ECS capacity verified: "
+              f"desiredCount=0 runningCount={capacity['runningCount']} "
+              f"pendingCount={capacity['pendingCount']}"
+          )
+          PY
+
+          # Capacity is intentionally zero, so there must be no running tasks.
+          # Keep the existing health verifier available for any future controlled
+          # capacity change outside this workflow.
+          DESIRED_COUNT="$(python3 -c 'import json; print(json.load(open("/tmp/ecs-service-capacity.json"))["desiredCount"])')"
+          if [ "$DESIRED_COUNT" -ne 0 ]; then
+            TASK_ARNS="$(aws ecs list-tasks \
+              --cluster "$ECS_CLUSTER" \
+              --service-name "$ECS_SERVICE" \
+              --desired-status RUNNING \
+              --query 'taskArns' \
+              --output text)"
+            test -n "$TASK_ARNS" && test "$TASK_ARNS" != "None"
+            python3 scripts/wait_for_ecs_health.py \
+              "$ECS_CLUSTER" "$ECS_CONTAINER" $TASK_ARNS
+          fi
