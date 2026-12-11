@@ -59,13 +59,13 @@ The AWS ECS deployment job is restricted to an authorized push to the `main` bra
 
 Deployment requires the repository variable `ENABLE_ECS_DEPLOY` to be explicitly set to `true`.
 
-Live ECS deployment remains disabled pending team authorization and coordinated infrastructure validation.
+The deployment also fails closed unless the ECS service already has positive desired capacity; the workflow never scales the service up. Verify the repository variable and current service capacity with the infrastructure owner before any push or merge to `main`, because an eligible push can publish an image and update ECS.
 
 The deployment workflow uses GitHub Actions OIDC authentication rather than permanent AWS access keys.
 
 The ECS service is configured with a desired task count of zero by default to minimize AWS compute costs. The workflow does not automatically increase ECS service capacity.
 
-A live AWS deployment requires an approved container image, appropriate ECS service capacity, successful AWS authorization, and coordinated deployment testing.
+A live AWS deployment requires an approved container image, appropriate ECS service capacity, successful AWS authorization, and coordinated deployment testing. The current Terraform security group has no inbound rules and the configuration has no load balancer, so a running task does not provide a public application URL. Public access requires a separately reviewed ingress design and its associated cost/security approval.
 
 ## Pipeline Architecture
 
@@ -243,9 +243,9 @@ The infrastructure implementation and security validation are documented in [`in
 
 ### AWS Deployment Status
 
-The AWS infrastructure has been provisioned according to the infrastructure team's reported status.
+Earlier project documentation reports that AWS infrastructure was provisioned. That state and the current GitHub repository variable were not re-verified during this release preparation.
 
-The CI/CD workflow has been integrated and its automated validation jobs are passing.
+The CI/CD workflow is integrated and its latest main-branch validation run passed. The ECS deployment job was skipped, so no live deployment is claimed.
 
 The following end-to-end runtime validations remain separate from CI validation and must be confirmed by the infrastructure team:
 
@@ -260,24 +260,9 @@ Live AWS deployment is not claimed as completed in this README.
 
 ## Latest CI/CD Validation
 
-The latest merged CI/CD implementation is commit:
+Main commit `3a6d9adf62de4f4ebea71d2bd5623c039fd94355` passed [GitHub Actions run 48375836389](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/48375836389). Project validation, Python tests, Terraform format/validation, container build and health check, security scans, and the policy gate all succeeded. The policy result was `PASS` with 0 blockers and 7 warnings. The ECS deployment job was skipped.
 
-`9cf5765b32e4a0b6a3679832a25cca4e5f05ecf5`
-
-The local Python unit test suite completed successfully:
-
-- Tests executed: 53
-- Result: All tests passed
-- Execution time: 2.833 seconds
-
-The following main-branch GitHub Actions workflow runs completed successfully after the infrastructure and CI/CD integration merges:
-
-- [PR #3 merge validation](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/48369060395)
-- [PR #4 merge validation](https://github.com/cypher0909-ping/devsecops-security-gate/actions/runs/48369123075)
-
-The automated validation jobs succeeded, including Python unit tests, project validation, Terraform format and validation, application build and health testing, security scanning, and policy evaluation.
-
-The ECS deployment job was skipped. These successful CI runs validate the automated pipeline but do not constitute proof of a live AWS application deployment.
+This validates the CI pipeline only. It does not verify current AWS account configuration, OIDC authorization, ECS capacity, image availability, runtime health, or public reachability.
 
 ## Security and Cost Considerations
 
