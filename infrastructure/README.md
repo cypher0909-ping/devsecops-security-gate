@@ -214,9 +214,13 @@ terraform plan
 
 ### 6. Provision Infrastructure
 
+Only use the following command after the infrastructure owner confirms that this checkout is connected to the correct, current Terraform state and has approved any proposed changes. Do not run `terraform apply` from an empty or unrelated state: it can create duplicate resources or incur AWS charges.
+
 ```bash
 terraform apply
 ```
+
+Provisioning infrastructure is separate from releasing the application image. The CI deployment workflow does not run Terraform.
 
 ### 7. Retrieve Deployment Outputs
 
@@ -254,7 +258,11 @@ The configured deployment process is:
 
 Unique image tags must be used because ECR tag immutability is enabled.
 
-The ECS desired task count must be increased for deployment testing. Terraform and CI/CD changes must be coordinated to prevent unintended changes to application image versions or service scaling.
+The job also requires the existing ECS service to have `desiredCount > 0` before it publishes the image. If capacity is zero, it stops without publishing or changing the service. It never scales the service up, and Terraform's default desired count remains zero.
+
+For an authorized application release, first have the infrastructure owner verify the AWS account, OIDC trust and IAM permissions, existing Terraform state, ECR/ECS resources, service capacity, and expected costs. Then verify the repository variable and policy requirements. Only after explicit authorization should a change be pushed or merged to `main`: an eligible main-branch push triggers the deployment automatically. The job publishes the CI-tested image, updates the task definition/service, waits for stability, and checks container health.
+
+The current Terraform configuration has no inbound application security-group rules and no load balancer. A successful ECS health check therefore does not imply a public URL. Exposing the application requires an independently reviewed ingress design (for example, an approved load balancer), corresponding Terraform/IAM/security changes, and cost approval.
 
 ## Cost Management
 
@@ -289,6 +297,8 @@ Terraform state files must be retained securely until infrastructure cleanup is 
 
 ## Implementation Status
 
+This is a historical project-status snapshot, not a live AWS inventory. Resource state, repository settings, and runtime behavior were not re-verified during this release preparation; confirm them with the infrastructure owner before deployment.
+
 | Component | Status |
 |---|---|
 | Terraform infrastructure configuration | Provisioned and applied successfully |
@@ -307,15 +317,15 @@ Terraform state files must be retained securely until infrastructure cleanup is 
 | ECS task definition | Revision 4 registered successfully |
 | Deployment circuit breaker | Enabled |
 | Automatic rollback | Enabled; runtime behavior not yet tested |
-| Main workflow deployment opt-in | `ENABLE_ECS_DEPLOY=true`, as reported by CI/CD lead |
+| Main workflow deployment opt-in | Previously reported as enabled; verify the current repository variable before any main-branch push |
 | ECR image availability | Repository empty at latest AWS verification |
 | AWS application deployment | Pending coordinated execution |
 | Running application verification | Pending |
 | End-to-end ECS deployment testing | Pending coordinated testing |
 
-The initial repository audit evaluated Terraform configuration through static infrastructure security scanning. Subsequent AWS CLI verification confirmed the provisioned ECS service, task definition, ECR repository, IAM trust and deployment policies, CloudWatch configuration, subnets, security groups, and routing.
+The initial repository audit evaluated Terraform configuration through static infrastructure security scanning. Earlier project notes report AWS CLI verification of the provisioned ECS service, task definition, ECR repository, IAM trust and deployment policies, CloudWatch configuration, subnets, security groups, and routing. Those live resources were not re-verified for this release preparation.
 
-The CI/CD lead has reported that the security pipeline is passing and that the repository variable `ENABLE_ECS_DEPLOY` has been set to `true`.
+Earlier project notes reported the security pipeline passing and `ENABLE_ECS_DEPLOY` set to `true`. The current repository variable value must be verified before an eligible push to `main`.
 
 Historical workflow run 47687566875 was explicitly cancelled by the repository owner to prevent deployment and does not represent a completed CI result.
 
@@ -337,11 +347,14 @@ The live AWS policy verification confirmed the DescribeTasks permission. Final c
 
 The Terraform default for `desired_count` is zero, and the deployment workflow does not automatically change service capacity.
 
-Before coordinated deployment testing, an approved container image must be available in ECR and referenced by the ECS task definition. The infrastructure and CI/CD leads must coordinate increasing the desired task count to one and executing the deployment workflow.
+Before coordinated deployment testing, confirm the ECR repository exists and the deployment role can publish to it. The workflow builds, publishes, and registers the CI-tested image; an image does not need to be preloaded or referenced by the prior task definition.
 
-The desired count remains zero until these prerequisites are satisfied to prevent failed image pulls and unnecessary AWS costs.
+Earlier project notes state the desired count remains zero pending coordinated testing. Verify the live service capacity and coordinate any increase to one with the infrastructure owner; the deployment workflow itself never changes desired capacity.
 
-## Final AWS Deployment Readiness
+## Recorded Infrastructure Scan Results
+
+These are historical scan snapshots from separate runs; the differing totals are not directly comparable and should not be treated as a current scan result.
+
 | Result | Count |
 |---|---:|
 | Passed | 59 |
@@ -377,7 +390,7 @@ The ECS task definition includes a container-level health check using Python's b
 | Retries | 3 |
 | Start Period | 60 seconds |
 
-The expected application response body is `{"status":"healthy"}`. Response-body validation will be performed during integration testing.
+The current application's `/health` endpoint returns `{"status":"OK"}`. The ECS health check verifies the HTTP 200 status; it does not validate the response body.
 
 ### Deployment Reliability
 
@@ -396,9 +409,9 @@ Terraform infrastructure was evaluated using Checkov version 3.4.14.
 
 ### Deployment Readiness Status
 
-AWS infrastructure has been successfully provisioned, and core resource configurations have been verified through AWS CLI. The ECS service is active and references task definition revision 4, which includes port 8080 and the `/health` container health check.
+Earlier project notes report that AWS infrastructure was provisioned and that the ECS service referenced task definition revision 4, including port 8080 and the `/health` container health check. These live details have not been independently re-verified during this release preparation.
 
-The desired task count remains zero pending coordinated deployment testing. Infrastructure provisioning and the identified IAM policy updates are complete. Remaining deployment validation includes effective GitHub Actions authorization, image availability in ECR, ECS task execution, application health, and CloudWatch log delivery.
+Earlier project notes state the desired task count remains zero pending coordinated deployment testing, and that infrastructure provisioning and IAM policy updates are complete. These live details have not been independently re-verified. Remaining deployment validation includes effective GitHub Actions authorization, ECS task execution, application health, and CloudWatch log delivery.
 
 Remaining integration validation includes:
 
